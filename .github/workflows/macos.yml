@@ -1,0 +1,28 @@
+name: macOS client
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native application and verify signature
+        run: bash macos/build.sh
+      - name: Test the packaged application
+        run: bash macos/test.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/JevDuo-macOS-${{ matrix.arch }}.zip
+          compression-level: 0
+          if-no-files-found: error
