@@ -18,6 +18,11 @@ export class Archive {
     `);
   }
 
+  sessions() {
+    return this.db.prepare(`SELECT session FROM turns GROUP BY session
+      ORDER BY MAX(rowid) DESC`).all().map(row => row.session);
+  }
+
   history(session) {
     return this.db
       .prepare(

@@ -33,7 +33,7 @@ export function loadMedia(paths) {
 }
 
 export async function post(service, path, body, extraHeaders = {}) {
-  const key = service.keyEnv && process.env[service.keyEnv];
+  const key = service.apiKey || (service.keyEnv && process.env[service.keyEnv]);
   if (service.keyEnv && !key)
     throw new Error('Set ' + service.keyEnv + ' for ' + service.model);
   const headers = { 'content-type': 'application/json', ...extraHeaders };

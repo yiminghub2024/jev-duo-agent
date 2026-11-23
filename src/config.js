@@ -50,10 +50,14 @@ export function settings(backend, path, needsModels = true) {
     throw new Error('Choose vllm, typesafe or local');
   const decision =
     backend === 'local' ? config.localDecision : presets[backend];
+  const models = backend === 'vllm' ? duoModels : (config.models ?? {});
+  return validateConfig({ backend, decision, models }, needsModels);
+}
+
+export function validateConfig({ backend, decision, models }, needsModels = true) {
   endpoint(decision, 'Decision service');
   if (!['systemone', 'chat'].includes(decision.protocol))
     throw new Error('Decision protocol must be systemone or chat');
-  const models = backend === 'vllm' ? duoModels : (config.models ?? {});
   if (needsModels && !Object.keys(models).length)
     throw new Error(
       'Configure generation endpoints with --config examples/models.json',
