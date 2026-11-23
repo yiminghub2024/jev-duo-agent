@@ -30,12 +30,27 @@ def click(window, text):
 
 def verify(executable, state):
     requests = []
+    release_final_chunk = threading.Event()
 
     class Model(BaseHTTPRequestHandler):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            requests.append((self.path, self.headers.get("Authorization"), body))
+            requests.append((self.path, self.headers.get("Authorization"), body, self.headers.get("X-Vsr-Debug")))
             self.send_response(200)
+            if self.headers.get("X-Vsr-Debug") == "true":
+                self.send_header("x-vsr-selected-decision", "code")
+                self.send_header("x-vsr-trace", "algorithm=static")
+            if body.get("stream"):
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                def emit(data):
+                    self.wfile.write(("data: " + data + "\n\n").encode())
+                    self.wfile.flush()
+                emit(json.dumps({"choices":[{"delta":{"content":"首段抵达"}}]}))
+                release_final_chunk.wait(18)
+                emit(json.dumps({"choices":[{"delta":{"content":"，随后完成。"}}]}))
+                emit("[DONE]")
+                return
             self.end_headers()
             self.wfile.write(json.dumps({
                 "model": "mock-writer", "choices": [{"message": {"content": "桌面回复"}}]
@@ -80,13 +95,27 @@ def verify(executable, state):
         window.child_window(title="提问", control_type="Edit").set_edit_text("桌面客户端测试")
         click(window, "发送")
         wait_for(lambda: window.child_window(title="已保存至本地会话", control_type="Text").exists(timeout=0.1))
-        path, auth, request = requests[0]
+        path, auth, request, debug = requests[0]
+        assert debug is None and not request.get("stream")
         assert (path, auth) == ("/v1/chat/completions", "Bearer test-secret-local")
         assert request["model"] == "desktop-model"
         assert request["messages"] == [{"role": "user", "content": "桌面客户端测试"}]
+        for option in ("流式输出", "显示选择原因"):
+            checkbox = window.child_window(title=option, control_type="CheckBox")
+            assert checkbox.get_toggle_state() == 0
+            checkbox.toggle()
+        window.child_window(title="提问", control_type="Edit").set_edit_text("流式测试")
+        click(window, "发送")
+        transcript = window.child_window(title="对话记录", control_type="Edit")
+        wait_for(lambda: "首段抵达" in transcript.get_value())
+        release_final_chunk.set()
+        wait_for(lambda: "algorithm=static" in transcript.get_value())
+        assert "首段抵达，随后完成。" in transcript.get_value()
+        assert requests[-1][2]["stream"] and requests[-1][3] == "true"
         window.close()
         process.wait(timeout=10)
     finally:
+        release_final_chunk.set()
         for process in processes:
             if process.poll() is None:
                 process.terminate()

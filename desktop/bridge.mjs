@@ -16,7 +16,12 @@ async function run(req) {
     const config = { backend:profile.id, decision:profile.decision, models };
     validateConfig(config, req.action === 'ask');
     const media = loadMedia(req.files || []);
-    if (req.action === 'ask') return await ask(config,archive,req.session,req.prompt,media,req.override);
+    if (req.action === 'ask') {
+      return await ask(config,archive,req.session,req.prompt,media,req.override,{
+        stream:req.stream === true, showReason:req.showReason === true,
+        onText:delta => console.log(JSON.stringify({ delta })),
+      });
+    }
     const seq = (archive.history(req.session).at(-1)?.seq ?? 0) + 1;
     const answers = await decide(config.decision, req.prompt, { judgment:{ type:'noul', instructions:req.prompt } }, media,config.backend);
     const probability = answers.judgment.noul;

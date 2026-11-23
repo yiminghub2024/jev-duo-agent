@@ -14,6 +14,8 @@
 
 ## 本地数据
 
+主窗口的“流式输出”和“显示选择原因”默认关闭，会记住上次选择。“流式输出”适用于支持 OpenAI SSE 的生成端点，收到正文后逐段显示。“显示选择原因”适用于 System Duo 对话，勾选后每次生成请求带上 `X-Vsr-Debug: true`。答复下方显示服务返回的路由类别和原始追踪字段，历史中的路由信息仅用于界面展示。是非判断使用独立的 System One 接口。
+
 连接设置与 Key 使用 Windows 当前用户的 DPAPI 加密，保存在 `%LOCALAPPDATA%\JevDuo\profiles.dpapi`。会话和原始附件与此项目的 CLI 共用 `%USERPROFILE%\.jev-duo\history.sqlite`，可用 `JEV_DATA_DIR` 调整。每个后端使用独立的模型池。端点请填写你信任的服务地址，访问云端时使用 HTTPS。
 
 ## 从源代码构建

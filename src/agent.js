@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
+import { readCompletion } from './stream.js';
 
 const mediaTypes = {
   '.png': 'image/png',
@@ -32,7 +33,7 @@ export function loadMedia(paths) {
   });
 }
 
-export async function post(service, path, body, extraHeaders = {}) {
+async function request(service, path, body, extraHeaders = {}) {
   const key = service.apiKey || (service.keyEnv && process.env[service.keyEnv]);
   if (service.keyEnv && !key)
     throw new Error('Set ' + service.keyEnv + ' for ' + service.model);
@@ -49,7 +50,11 @@ export async function post(service, path, body, extraHeaders = {}) {
     throw new Error(
       service.model + ' returned HTTP ' + response.status + ' on ' + path,
     );
-  return response.json();
+  return response;
+}
+
+export async function post(service, path, body, extraHeaders) {
+  return (await request(service, path, body, extraHeaders)).json();
 }
 
 // Only textual fields may cross from a completed turn into a new request.
@@ -213,6 +218,7 @@ export async function ask(
   prompt,
   media = [],
   override,
+  options = {},
 ) {
   if (!session?.trim() || !prompt?.trim())
     throw new Error('A session and non-empty prompt are required');
@@ -222,14 +228,27 @@ export async function ask(
   const id = await select(config, history, prompt, media, override);
   const model = config.models[id];
   const messages = messagesFor(model, history, prompt, media);
-  const result = await post(model, '/chat/completions', {
-    model: model.model,
-    messages,
-  });
-  const reply = result.choices?.[0]?.message?.content;
+  const debug = config.backend === 'vllm' && options.showReason === true;
+  const body = { model: model.model, messages };
+  if (options.stream) body.stream = true;
+  const response = await request(model, '/chat/completions', body,
+    debug ? { 'X-Vsr-Debug': 'true' } : {});
+  let completion;
+  if (options.stream) {
+    completion = await readCompletion(response, options.onText);
+  } else {
+    const result = await response.json();
+    completion = { reply: result.choices?.[0]?.message?.content, model: result.model };
+  }
+  const { reply } = completion;
   if (typeof reply !== 'string' || !reply.trim())
     throw new Error('Generation service returned no text');
-  const served = typeof result.model === 'string' ? result.model : model.model;
+  const poolModel = config.backend === 'vllm' && response.headers.get('x-vsr-selected-model');
+  const served = poolModel || (typeof completion.model === 'string' ? completion.model : model.model);
+  const routing = debug ? {
+    decision: response.headers.get('x-vsr-selected-decision'),
+    trace: response.headers.get('x-vsr-trace'),
+  } : undefined;
   archive.append({
     session,
     seq: (history.at(-1)?.seq ?? 0) + 1,
@@ -237,6 +256,7 @@ export async function ask(
     reply,
     backend: config.backend,
     model: served,
+    routing,
     media,
   });
   return { route: id, model: served, reply };

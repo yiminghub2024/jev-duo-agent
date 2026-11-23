@@ -15,6 +15,10 @@ export class Archive {
         attachments TEXT NOT NULL, PRIMARY KEY(session, seq)
       );
       CREATE TABLE IF NOT EXISTS blobs (digest TEXT PRIMARY KEY, data BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS routing (
+        session TEXT NOT NULL, seq INTEGER NOT NULL, decision TEXT, trace TEXT,
+        PRIMARY KEY(session, seq)
+      );
     `);
   }
 
@@ -26,7 +30,8 @@ export class Archive {
   history(session) {
     return this.db
       .prepare(
-        `SELECT seq,prompt,reply,backend,model,attachments FROM turns
+        `SELECT seq,prompt,reply,backend,model,attachments,routing.decision,routing.trace,
+          routing.seq IS NOT NULL AS hasRouting FROM turns LEFT JOIN routing USING(session,seq)
       WHERE session=? ORDER BY seq DESC LIMIT 64`,
       )
       .all(session)
@@ -34,7 +39,7 @@ export class Archive {
       .map((row) => ({ ...row, attachments: JSON.parse(row.attachments) }));
   }
 
-  append({ session, seq, prompt, reply, backend, model, media }) {
+  append({ session, seq, prompt, reply, backend, model, media, routing }) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const latest = this.db
@@ -56,6 +61,8 @@ export class Archive {
       this.db
         .prepare('INSERT INTO turns VALUES (?,?,?,?,?,?,?)')
         .run(session, seq, prompt, reply, backend, model, JSON.stringify(refs));
+      if (routing) this.db.prepare('INSERT INTO routing VALUES (?,?,?,?)')
+        .run(session, seq, routing.decision, routing.trace);
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');

@@ -44,6 +44,8 @@ namespace JevDuo {
     }
   }
   public class ClientConfig {
+    public bool stream {get;set;}
+    public bool showReason {get;set;}
     public string selected {get;set;}
     public List<Profile> profiles {get;set;}
     public static readonly string Folder = Environment.GetEnvironmentVariable("JEV_SETTINGS_DIR") ??
@@ -70,14 +72,17 @@ namespace JevDuo {
     public static T Decode<T>(string value) { return Codec().Deserialize<T>(value); }
   }
   public class Turn {
+    public int hasRouting {get;set;}
+    public string decision {get;set;}
+    public string trace {get;set;}
     public string prompt {get;set;}
     public string reply {get;set;}
     public string model {get;set;}
     public List<Dictionary<string,string>> attachments {get;set;}
   }
-  class Response<T> { public T value {get;set;} public string error {get;set;} }
+  class Response<T> { public T value {get;set;} public string error {get;set;} public string delta {get;set;} }
   static class Bridge {
-    public static async Task<T> Run<T>(object request) {
+    public static async Task<T> Run<T>(object request, Action<string> onText=null) {
       string root = AppDomain.CurrentDomain.BaseDirectory;
       var info = new ProcessStartInfo(Path.Combine(root,"runtime","node.exe"),"\"desktop/bridge.mjs\"") {
         WorkingDirectory=root, UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true,
@@ -85,17 +90,22 @@ namespace JevDuo {
         StandardErrorEncoding=Encoding.UTF8
       };
       using (var child = Process.Start(info)) {
-        var output = child.StandardOutput.ReadToEndAsync();
         var errors = child.StandardError.ReadToEndAsync();
         byte[] json = Encoding.UTF8.GetBytes(Json.Encode(request));
         await child.StandardInput.BaseStream.WriteAsync(json,0,json.Length);
         child.StandardInput.Close();
-        string result = await output;
-        await errors;
-        if (String.IsNullOrWhiteSpace(result)) throw new Exception("推理进程提前退出。请确认已完整解压客户端。");
-        var response = Json.Decode<Response<T>>(result);
-        if (response.error != null) throw new Exception(response.error);
-        return response.value;
+        string line;
+        while ((line = await child.StandardOutput.ReadLineAsync()) != null) {
+          var response = Json.Decode<Response<T>>(line);
+          if (response.delta != null) {
+            if (onText != null) onText(response.delta);
+            continue;
+          }
+          await errors;
+          if (response.error != null) throw new Exception(response.error);
+          return response.value;
+        }
+        throw new Exception("推理进程提前退出。请确认已完整解压客户端。");
       }
     }
   }
