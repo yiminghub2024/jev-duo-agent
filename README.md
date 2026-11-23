@@ -1,5 +1,7 @@
 # Jev Duo Agent
 
+**macOS 图形客户端**支持 macOS 15 及以上版本，提供 Apple 芯片与 Intel 两个发行包。解压后打开 `Jev Duo.app`，在“连接设置”中管理模型、Endpoint 和 Key。[macOS 下载与使用说明](macos/README.md)
+
 **Windows 11 x64 客户端**可以在图形界面内选择服务、配置各模型的 Endpoint 和 API Key、管理会话和发送附件。下载 ZIP 后完整解压，双击 `JevDuo.exe` 即可启动。[下载客户端](https://github.com/yiminghub2024/jev-duo-agent/releases/latest/download/JevDuo-Windows-x64.zip) · [Windows 使用说明](desktop/WINDOWS.md)
 
 给 OpenClaw 增加 `openclaw jev`，也可以作为独立 CLI 运行。同一段对话可以从读图、读视频切到纯文本模型。后续模型能看到此前的提问和识别结论，原始媒体只随用户本轮显式提供的附件发送。
