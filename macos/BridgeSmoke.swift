@@ -8,6 +8,10 @@ struct Smoke {
         let args = CommandLine.arguments
         let resources = URL(fileURLWithPath: args[1])
         let bridge = Bridge(resources)
+        let strings = InterfaceStrings(resources: resources)
+        precondition(strings.text("Settings", language: nil) == "Settings")
+        precondition(strings.text("Settings", language: "zh-CN") == "连接设置")
+        precondition(strings.text("Settings", language: "en") == "Settings")
         let worker = Endpoint(alias: "writer", model: "worker", baseUrl: args[2], apiKey: "fixture")
         let p = Profile(id: "vllm", decision: worker, workers: [worker])
         try p.validate()

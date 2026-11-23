@@ -27,7 +27,7 @@ namespace JevDuo {
     public Endpoint decision {get;set;}
     public List<Endpoint> workers {get;set;}
     public override string ToString() {
-      return id == "local" ? "本地决策模型" : id == "typesafe" ? "TypeSafe Jev" : "vLLM · System Duo";
+      return id == "local" ? L.Text("Local decision model") : id == "typesafe" ? "TypeSafe Jev" : "vLLM · System Duo";
     }
     public static Endpoint Model(string name, string id, string url, params string[] modes) {
       return new Endpoint {alias=name,model=id,baseUrl=url,inputs=modes,textBudgetBytes=16000,
@@ -35,15 +35,16 @@ namespace JevDuo {
     }
     public static Profile Create(string id) {
       bool duo = id == "vllm";
-      var dec = id == "local" ? Model("决策","kev-latest","http://127.0.0.1:8009/v1","text")
-        : duo ? Model("决策","vllm-sr/d3-flash","https://app.vllm-sr.ai/v1","text")
-        : Model("决策","jev-latest","https://api.typesafe.ai/v1","text");
+      var dec = id == "local" ? Model("decision","kev-latest","http://127.0.0.1:8009/v1","text")
+        : duo ? Model("decision","vllm-sr/d3-flash","https://app.vllm-sr.ai/v1","text")
+        : Model("decision","jev-latest","https://api.typesafe.ai/v1","text");
       var workers = new List<Endpoint>();
       if (duo) workers.Add(Model("auto","vllm-sr/auto",dec.baseUrl,"text","image"));
       return new Profile {id=id,decision=dec,workers=workers};
     }
   }
   public class ClientConfig {
+    public string language {get;set;}
     public bool stream {get;set;}
     public bool showReason {get;set;}
     public string selected {get;set;}
@@ -105,7 +106,7 @@ namespace JevDuo {
           if (response.error != null) throw new Exception(response.error);
           return response.value;
         }
-        throw new Exception("推理进程提前退出。请确认已完整解压客户端。");
+        throw new Exception(L.Text("The inference process exited early. Extract the entire application before starting it."));
       }
     }
   }
@@ -135,7 +136,11 @@ namespace JevDuo {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main() {
       SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-      try { Application.Run(new ChatForm(ClientConfig.Load())); }
+      try {
+        var config=ClientConfig.Load();
+        L.Code=config.language=="zh-CN"?"zh-CN":"en";
+        Application.Run(new ChatForm(config));
+      }
       catch(Exception ex) { MessageBox.Show(ex.Message,"Jev Duo",MessageBoxButtons.OK,MessageBoxIcon.Error); }
     }
   }

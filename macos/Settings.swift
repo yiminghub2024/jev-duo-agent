@@ -9,19 +9,19 @@ struct ConnectionSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("连接设置 · \(draft.title)").font(.title2.bold())
+            Text(ui("Settings") + " · " + draft.title).font(.title2.bold())
             HStack {
-                Picker("配置", selection: $selected) {
-                    Text("决策服务").tag(-1)
+                Picker(ui("Service settings"), selection: $selected) {
+                    Text(ui("Decision service")).tag(-1)
                     ForEach(draft.workers.indices, id: \.self) { i in
-                        Text(draft.workers[i].alias.isEmpty ? "新生成模型" : draft.workers[i].alias).tag(i)
+                        Text(draft.workers[i].alias.isEmpty ? ui("New generation model") : draft.workers[i].alias).tag(i)
                     }
                 }
-                Button("添加模型") {
+                Button(ui("Add model")) {
                     draft.workers.append(Endpoint(alias: "model-\(draft.workers.count + 1)"))
                     selected = draft.workers.count - 1
                 }
-                Button("移除模型") {
+                Button(ui("Remove model")) {
                     let old = selected
                     selected = -1
                     draft.workers.remove(at: old)
@@ -36,10 +36,10 @@ struct ConnectionSettings: View {
             Spacer()
             if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
-                Text("连接信息保存在此 Mac 的钥匙串中。").foregroundStyle(.secondary)
+                Text(ui("Connection settings are stored in this Mac’s keychain.")).foregroundStyle(.secondary)
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存设置") {
+                Button(ui("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(ui("Save settings")) {
                     do { try draft.validate(); try save(draft); dismiss() }
                     catch { self.error = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction)
@@ -60,21 +60,21 @@ struct EndpointFields: View {
     }
     var body: some View {
         Form {
-            if worker { TextField("模型别名", text: $endpoint.alias) }
-            TextField("模型 ID", text: $endpoint.model)
+            if worker { TextField(ui("Model alias"), text: $endpoint.alias) }
+            TextField(ui("Model ID"), text: $endpoint.model)
             TextField("Endpoint", text: $endpoint.baseUrl, prompt: Text("http://127.0.0.1:8000/v1"))
             SecureField("API Key", text: $endpoint.apiKey)
             if local {
-                Picker("决策协议", selection: $endpoint.protocolName) {
+                Picker(ui("Decision protocol"), selection: $endpoint.protocolName) {
                     Text("System One").tag("systemone")
                     Text("Chat Completions").tag("chat")
                 }
             }
             if worker {
-                TextField("路由描述", text: $endpoint.description)
-                HStack { Toggle("图片", isOn: mode("image")); Toggle("视频", isOn: mode("video")) }
-                TextField("文本预算（字节）", value: $endpoint.textBudgetBytes, format: .number)
-                Text("同一 Endpoint 的生成模型可留空 Key，复用决策服务的 Key。").font(.caption).foregroundStyle(.secondary)
+                TextField(ui("Routing description"), text: $endpoint.description)
+                HStack { Toggle(ui("Images"), isOn: mode("image")); Toggle(ui("Video"), isOn: mode("video")) }
+                TextField(ui("Text budget (bytes)"), value: $endpoint.textBudgetBytes, format: .number)
+                Text(ui("Leave the key blank to reuse the decision key for the same endpoint.")).font(.caption).foregroundStyle(.secondary)
             }
         }.textFieldStyle(.roundedBorder)
     }

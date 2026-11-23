@@ -13,7 +13,7 @@ export async function readCompletion(response, onText) {
       if (!data) continue;
       if (data === '[DONE]') return { reply: parts.join(''), model };
       const chunk = JSON.parse(data);
-      if (chunk.error) throw new Error('服务端报告流式输出失败');
+      if (chunk.error) throw new Error('The server reported a streaming failure.');
       if (typeof chunk.model === 'string') model = chunk.model;
       const delta = chunk.choices?.[0]?.delta?.content;
       if (typeof delta === 'string' && delta.length) {
@@ -22,5 +22,5 @@ export async function readCompletion(response, onText) {
       }
     }
   }
-  throw new Error('流式连接在结束标记前关闭，本轮未保存。');
+  throw new Error('The stream ended before the completion marker. This turn was not saved.');
 }

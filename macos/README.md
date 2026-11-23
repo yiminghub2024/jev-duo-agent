@@ -1,6 +1,8 @@
 # Jev Duo · macOS
 
-支持 macOS 15 或以上版本。在苹果菜单中打开“关于本机”，查看“芯片”或“处理器”。Apple M 系列选择 [Apple 芯片版](https://github.com/yiminghub2024/jev-duo-agent/releases/download/macos-v0.2.1/JevDuo-macOS-arm64.zip)，Intel 处理器选择 [Intel 版](https://github.com/yiminghub2024/jev-duo-agent/releases/download/macos-v0.2.1/JevDuo-macOS-x64.zip)。双击 ZIP，将 `Jev Duo.app` 放入“应用程序”后打开。每个包内置相应架构的 Node.js。发行包使用临时签名，尚无 Apple Developer ID 签名和公证。
+首次启动默认英文。左栏底部的语言菜单可以在 English 和简体中文之间切换，选择会自动保存。
+
+支持 macOS 15 或以上版本。在苹果菜单中打开“关于本机”，查看“芯片”或“处理器”。Apple M 系列选择 [Apple 芯片版](https://github.com/yiminghub2024/jev-duo-agent/releases/download/desktop-v0.3.0/JevDuo-macOS-arm64.zip)，Intel 处理器选择 [Intel 版](https://github.com/yiminghub2024/jev-duo-agent/releases/download/desktop-v0.3.0/JevDuo-macOS-x64.zip)。双击 ZIP，将 `Jev Duo.app` 放入“应用程序”后打开。每个包内置相应架构的 Node.js。发行包使用临时签名，尚无 Apple Developer ID 签名和公证。
 
 ## 首次配置
 

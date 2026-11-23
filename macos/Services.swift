@@ -1,6 +1,22 @@
 import Foundation
 import Security
 
+struct InterfaceStrings {
+    let chinese: [String:String]
+    init(resources: URL) {
+        let file = resources.appendingPathComponent("src/ui.zh-CN.json")
+        chinese = (try? JSONDecoder().decode([String:String].self, from: Data(contentsOf: file))) ?? [:]
+    }
+    func text(_ english: String, language: String?) -> String {
+        language == "zh-CN" ? (chinese[english] ?? english) : english
+    }
+}
+private let interfaceStrings = InterfaceStrings(resources: Bundle.main.resourceURL!)
+
+func ui(_ english: String) -> String {
+    interfaceStrings.text(english, language: UserDefaults.standard.string(forKey: "interfaceLanguage"))
+}
+
 struct ClientError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
@@ -27,7 +43,7 @@ struct Endpoint: Codable {
               let url = URLComponents(string: baseUrl), let host = url.host, !host.isEmpty,
               ["http", "https"].contains(url.scheme), url.user == nil, url.password == nil,
               url.query == nil, url.fragment == nil else {
-            throw ClientError("请填写模型 ID 和有效的 HTTP(S) API 根地址。")
+            throw ClientError(ui("Enter a model ID and a valid HTTP(S) API base URL."))
         }
     }
 }
@@ -37,7 +53,7 @@ struct Profile: Codable, Identifiable {
     var decision: Endpoint
     var workers: [Endpoint]
     var title: String {
-        switch id { case "vllm": return "vLLM · System Duo"; case "typesafe": return "TypeSafe Jev"; default: return "本地决策模型" }
+        switch id { case "vllm": return "vLLM · System Duo"; case "typesafe": return "TypeSafe Jev"; default: return ui("Local decision model") }
     }
     static let presets: [Profile] = {
         let duo = "https://app.vllm-sr.ai/v1"
@@ -57,7 +73,7 @@ struct Profile: Codable, Identifiable {
             try worker.validate()
             guard !worker.alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   aliases.insert(worker.alias).inserted, worker.textBudgetBytes >= 512 else {
-                throw ClientError("生成模型需要唯一的非空别名，文本预算至少为 512 字节。")
+                throw ClientError(ui("Each model needs a unique alias and a text budget of at least 512 bytes."))
             }
         }
     }
@@ -98,7 +114,7 @@ enum ProfileStore {
         guard status == errSecSuccess else { throw keyError(status) }
     }
     static func keyError(_ status: OSStatus) -> ClientError {
-        ClientError("钥匙串操作失败（\(status)）。")
+        ClientError(ui("Keychain error") + " (\(status))")
     }
 }
 
@@ -113,6 +129,7 @@ struct Turn: Decodable, Identifiable {
 
 struct BridgeRequest: Encodable {
     var action: String
+    var language: String? = UserDefaults.standard.string(forKey: "interfaceLanguage") ?? "en"
     var session: String?
     var profile: Profile?
     var prompt: String?
@@ -158,7 +175,7 @@ struct Bridge {
                         }
                     }
                     process.waitUntilExit()
-                    guard process.terminationStatus == 0, let result else { throw ClientError("本地推理进程提前退出。") }
+                    guard process.terminationStatus == 0, let result else { throw ClientError(ui("Local inference process exited unexpectedly.")) }
                     continuation.resume(returning: result)
                 } catch { continuation.resume(throwing: error) }
             }

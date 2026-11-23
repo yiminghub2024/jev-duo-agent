@@ -28,6 +28,13 @@ def click(window, text):
     windll.user32.PostMessageW(button.handle, 0x00F5, 0, 0)
 
 
+def select_language(window, index):
+    picker = window.child_window(title="Language / 语言", control_type="ComboBox").wrapper_object().handle
+    api = windll.user32
+    api.SendMessageW(picker, 0x014E, index, 0)  # CB_SETCURSEL
+    api.PostMessageW(api.GetParent(picker), 0x0111, (1 << 16) | (api.GetDlgCtrlID(picker) & 0xffff), picker)
+
+
 def verify(executable, state):
     requests = []
     release_final_chunk = threading.Event()
@@ -75,6 +82,11 @@ def verify(executable, state):
 
     try:
         process, window = launch()
+        assert window.child_window(title="New chat",control_type="Button").exists()
+        language_picker = window.child_window(title="Language / 语言",control_type="ComboBox")
+        assert language_picker.selected_text() == "English"
+        select_language(window, 1)
+        wait_for(lambda: window.child_window(title="连接设置",control_type="Button").exists(timeout=0.1))
         click(window, "连接设置")
         settings = window.child_window(title_re="连接设置.*", control_type="Window")
         click(settings, "编辑模型")
@@ -112,6 +124,9 @@ def verify(executable, state):
         wait_for(lambda: "algorithm=static" in transcript.get_value())
         assert "首段抵达，随后完成。" in transcript.get_value()
         assert requests[-1][2]["stream"] and requests[-1][3] == "true"
+        select_language(window, 0)
+        wait_for(lambda: window.child_window(title="Send",control_type="Button").exists(timeout=0.1))
+        assert "首段抵达，随后完成。" in window.child_window(title="Conversation history",control_type="Edit").get_value()
         window.close()
         process.wait(timeout=10)
     finally:

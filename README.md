@@ -1,5 +1,7 @@
 # Jev Duo Agent
 
+The Windows and macOS desktop clients start in English. Choose **简体中文** or **English** at the bottom of the sidebar to switch languages. The choice is saved for the next launch.
+
 **macOS 图形客户端**支持 macOS 15 及以上版本，提供 Apple 芯片与 Intel 两个发行包。解压后打开 `Jev Duo.app`，在“连接设置”中管理模型、Endpoint 和 Key。[macOS 下载与使用说明](macos/README.md)
 
 **Windows 11 x64 客户端**可以在图形界面内选择服务、配置各模型的 Endpoint 和 API Key、管理会话和发送附件。下载 ZIP 后完整解压，双击 `JevDuo.exe` 即可启动。[下载客户端](https://github.com/yiminghub2024/jev-duo-agent/releases/latest/download/JevDuo-Windows-x64.zip) · [Windows 使用说明](desktop/WINDOWS.md)

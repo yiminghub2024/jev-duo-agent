@@ -14,6 +14,7 @@ private struct Answer: Decodable { let reply, model: String }
 
 struct ChatView: View {
     @State private var profiles = Profile.presets
+    @AppStorage("interfaceLanguage") private var language = "en"
     @AppStorage("backend") private var backend = "vllm"
     @AppStorage("stream") private var stream = false
     @AppStorage("showReason") private var reason = false
@@ -38,8 +39,8 @@ struct ChatView: View {
         HSplitView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Jev Duo").font(.system(size: 25, weight: .semibold))
-                Button { newSession() } label: { Label("新会话", systemImage: "square.and.pencil") }
-                Text("最近会话").font(.caption).foregroundStyle(.secondary)
+                Button { newSession() } label: { Label(ui("New chat"), systemImage: "square.and.pencil") }
+                Text(ui("Recent chats")).font(.caption).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(sessions, id: \.self) { id in
@@ -52,22 +53,26 @@ struct ChatView: View {
                         }
                     }
                 }
+                Picker("Language / 语言", selection: $language) {
+                    Text("English").tag("en")
+                    Text("简体中文").tag("zh-CN")
+                }.labelsHidden().accessibilityLabel("Language / 语言")
             }.padding(16).frame(minWidth: 165, idealWidth: 205, maxWidth: 270)
                 .disabled(busy || loading)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Picker("服务", selection: $backend) {
+                    Picker(ui("Service"), selection: $backend) {
                         ForEach(profiles) { p in Text(p.title).tag(p.id) }
                     }
-                    Button("连接设置") { showSettings = true }.disabled(!canSaveProfiles)
+                    Button(ui("Settings")) { showSettings = true }.disabled(!canSaveProfiles)
                 }
                 HStack {
-                    Picker("模式", selection: $judge) {
-                        Text("对话").tag(false); Text("是非判断").tag(true)
+                    Picker(ui("Mode"), selection: $judge) {
+                        Text(ui("Chat")).tag(false); Text(ui("Yes/no decision")).tag(true)
                     }.frame(maxWidth: 190)
                     if !judge {
-                        Picker("模型", selection: $route) {
-                            Text("自动路由").tag("")
+                        Picker(ui("Model"), selection: $route) {
+                            Text(ui("Auto route")).tag("")
                             ForEach(profile.workers, id: \.alias) { w in Text(w.alias).tag(w.alias) }
                         }
                     }
@@ -77,35 +82,36 @@ struct ChatView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 16) {
                             ForEach(turns) { turn in
-                                message("你" + (turn.attachments.isEmpty ? "" : " · \(turn.attachments.count) 个附件"), turn.prompt)
+                                message(ui("You") + (turn.attachments.isEmpty ? "" : " · \(turn.attachments.count) " + ui("attachments")), turn.prompt)
                                 message(turn.model, turn.reply)
                                 if reason && turn.hasRouting != 0 {
-                                    message("选择原因" + (turn.decision.map { " · " + $0 } ?? ""), turn.trace ?? "服务未返回路由追踪信息")
+                                    message(ui("Routing details") + (turn.decision.map { " · " + $0 } ?? ""), turn.trace ?? ui("No routing trace returned"))
                                 }
                             }
-                            if busy { message("你", prompt); message("正在回答", pending.isEmpty ? "正在请求模型…" : pending) }
+                            if busy { message(ui("You"), prompt); message(ui("Responding"), pending.isEmpty ? ui("Waiting for the model…") : pending) }
                             Color.clear.frame(height: 1).id("bottom")
                         }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     }.onChange(of: pending) { _ in reader.scrollTo("bottom", anchor: .bottom) }
                         .onChange(of: turns.last?.id) { _ in reader.scrollTo("bottom", anchor: .bottom) }
                 }
                 HStack {
-                    Button("添加附件…") { attach() }
-                    if !files.isEmpty { Button("清除附件") { files = [] } }
+                    Button(ui("Add files")) { attach() }
+                    if !files.isEmpty { Button(ui("Clear files")) { files = [] } }
                     Spacer()
-                    Toggle("流式输出", isOn: $stream).disabled(judge)
-                    Toggle("显示选择原因", isOn: $reason).disabled(judge || backend != "vllm")
+                    Toggle(ui("Stream response"), isOn: $stream).disabled(judge)
+                    Toggle(ui("Show routing reason"), isOn: $reason).disabled(judge || backend != "vllm")
                 }
                 if !files.isEmpty { Text(files.map(\.lastPathComponent).joined(separator: "、")).font(.caption) }
                 TextEditor(text: $prompt).font(.body).frame(height: 78).padding(4)
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.35)))
-                    .accessibilityLabel("提问")
-                HStack { Spacer(); Button("发送") { Task { await send() } }
+                    .accessibilityLabel(ui("Message"))
+                HStack { Spacer(); Button(ui("Send")) { Task { await send() } }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(loading || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(20).frame(minWidth: 540).disabled(busy)
         }.frame(minWidth: 800, minHeight: 540)
+        .environment(\.locale, Locale(identifier: language))
         .task {
             do { profiles = try ProfileStore.load(); canSaveProfiles = true }
             catch { self.error = error.localizedDescription }
@@ -122,8 +128,8 @@ struct ChatView: View {
                 try ProfileStore.save(updated); profiles = updated; route = ""
             }
         }
-        .alert("操作未完成", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("确定") { error = nil }
+        .alert(ui("Operation failed"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(ui("OK")) { error = nil }
         } message: { Text(error ?? "") }
     }
 
@@ -143,9 +149,9 @@ struct ChatView: View {
 
     private func newSession() {
         let stamp = Date.now.formatted(date: .abbreviated, time: .standard)
-        var id = "对话 " + stamp
+        var id = ui("Chat") + " " + stamp
         var n = 1
-        while sessions.contains(id) { n += 1; id = "对话 \(stamp) (\(n))" }
+        while sessions.contains(id) { n += 1; id = ui("Chat") + " \(stamp) (\(n))" }
         sessions.insert(id, at: 0); switchSession(id)
     }
     @State private var historyVersion = UUID()

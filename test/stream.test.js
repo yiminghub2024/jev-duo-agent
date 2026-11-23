@@ -55,6 +55,6 @@ for (const stream of [false,true]) for (const showReason of [false,true]) {
 test('interrupted stream leaves no committed turn',async t=>{
   const archive=setup(t);
   t.mock.method(globalThis,'fetch',async()=>new Response(events(false)));
-  await assert.rejects(ask(config,archive,'s','test',[],undefined,{stream:true}),/结束标记/);
+  await assert.rejects(ask(config,archive,'s','test',[],undefined,{stream:true}),/completion marker/);
   assert.deepEqual(archive.history('s'),[]);
 });

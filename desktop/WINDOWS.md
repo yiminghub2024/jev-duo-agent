@@ -1,5 +1,7 @@
 # Jev Duo · Windows 11 x64
 
+首次启动默认英文。左栏底部的语言菜单可以在 English 和简体中文之间切换，选择会自动保存。
+
 完整解压 ZIP，双击 `JevDuo.exe`。同目录的 runtime、desktop 和 src 供应用使用。发行包内置 Node.js，图形界面使用 Windows 自带的 .NET Framework。当前发行包未进行 Authenticode 签名。
 
 ## 配置并开始对话
