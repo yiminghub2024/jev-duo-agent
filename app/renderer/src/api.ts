@@ -95,9 +95,20 @@ export type ChatEvent =
 
 type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
+export interface UpdateState {
+  status: 'idle' | 'dev' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error';
+  version: string;
+  next?: string;
+  percent?: number;
+  error?: string;
+  canInstall?: boolean;
+  supported?: boolean;
+}
+
 interface Bridge {
   call(channel: string, ...args: unknown[]): Promise<Reply<unknown>>;
   onChatEvent(listener: (event: ChatEvent) => void): () => void;
+  onUpdate?(listener: (state: UpdateState) => void): () => void;
   pathForFile(file: File): string;
   platform: string;
 }
@@ -151,6 +162,10 @@ export const api = {
   probe: (backend: Backend) => call<{ ok: boolean; status: number; ms: number }>('backend:probe', backend),
   info: () => call<{ version: string; platform: string; dataDir: string }>('app:info'),
   open: (url: string) => call<void>('app:open', url),
+  update: () => call<UpdateState>('update:get'),
+  checkUpdate: () => call<UpdateState>('update:check'),
+  installUpdate: () => call<void>('update:install'),
+  onUpdate: (listener: (state: UpdateState) => void) => bridge.onUpdate?.(listener) ?? (() => {}),
   onChatEvent: (listener: (event: ChatEvent) => void) => bridge.onChatEvent(listener),
 };
 

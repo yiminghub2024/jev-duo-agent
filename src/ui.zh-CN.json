@@ -223,5 +223,19 @@
   "What this level means": "该等级的含义",
   "jev-latest picks one of your models each turn": "每轮由 jev-latest 从你的模型中选择",
   "TypeSafe Jev only answers typed questions and does not write replies. Add chat models in Settings > Model pool for Jev to choose from, or use Decisions.": "TypeSafe Jev 只回答类型化问题，不生成回答。请在“设置 > 模型池”中添加对话模型供 Jev 选择，或使用“结构化决策”。",
-  "Add at least one model in Settings > Model pool.": "请在“设置 > 模型池”中至少添加一个模型。"
+  "Add at least one model in Settings > Model pool.": "请在“设置 > 模型池”中至少添加一个模型。",
+  "Check for updates": "检查更新",
+  "Checking for updates…": "正在检查更新…",
+  "Could not check for updates: {e}": "检查更新失败：{e}",
+  "Download": "下载",
+  "Download from GitHub": "从 GitHub 下载",
+  "Downloading version {v}… {p}%": "正在下载 {v} 版本… {p}%",
+  "Restart and update": "重启并更新",
+  "Restart to update": "重启即可更新",
+  "Updates are checked in installed builds only.": "仅在安装版中检查更新。",
+  "Version {v}": "版本 {v}",
+  "Version {v} is available": "新版本 {v} 可用",
+  "Version {v} is available. This macOS build is unsigned, so download it from GitHub.": "新版本 {v} 可用。当前 macOS 版本未签名，请从 GitHub 下载安装。",
+  "Version {v} is ready. Restart to update.": "新版本 {v} 已下载，重启即可更新。",
+  "You are on the latest version.": "已是最新版本。"
 }

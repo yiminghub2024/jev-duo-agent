@@ -695,3 +695,17 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--text-3); }
   .grid-2 { grid-template-columns: 1fr; }
 }
 .level-index { width: 28px; flex-shrink: 0; text-align: center; font-family: var(--mono); color: var(--text-3); }
+
+.update-notice {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 6px; padding: 9px 10px;
+  border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); text-align: left;
+}
+.update-notice span { display: flex; flex-direction: column; min-width: 0; }
+.update-notice strong { font-size: 12.5px; font-weight: 600; }
+.update-notice em { font-style: normal; font-size: 12px; opacity: 0.85; }
+.update-notice:hover { filter: brightness(0.97); }
+.update-card { padding-bottom: 14px; }
+.update-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.update-card .meter { margin-top: 10px; }
+.update-status { font-size: 13px; color: var(--text-2); }
+.update-card + .section-intro { margin-top: 4px; }

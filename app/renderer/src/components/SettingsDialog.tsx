@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Bot, CheckCircle2, Cloud, Cpu, ExternalLink, Info, Loader2, Plus, Server, SlidersHorizontal, Sparkles, Trash2, X, XCircle,
 } from 'lucide-react';
-import { api, newId, type Assistant, type Backend, type Kind, type ModelEntry, type Settings } from '../api';
+import { api, newId, type Assistant, type Backend, type Kind, type ModelEntry, type Settings, type UpdateState } from '../api';
+import { updateText } from './UpdateNotice';
 import { useT } from '../i18n';
 
 type Tab = 'general' | 'backends' | 'models' | 'assistants' | 'about';
@@ -135,7 +136,7 @@ function ModelEditor({ model, onChange, onRemove }: { model: ModelEntry; onChang
   );
 }
 
-export function SettingsDialog(props: { settings: Settings; initialTab?: string; onClose(): void; onSaved(s: Settings): void }) {
+export function SettingsDialog(props: { settings: Settings; initialTab?: string; update: UpdateState | null; onClose(): void; onSaved(s: Settings): void }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>((props.initialTab as Tab) || 'general');
   // previousId lets the main process keep a stored key when an alias is renamed.
@@ -320,6 +321,21 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                     <strong>Jev Duo</strong>
                     <p className="muted">{t('Version')} {info?.version ?? '—'} · MIT</p>
                   </div>
+                </div>
+                <div className="card update-card">
+                  <div className="update-row">
+                    <span className="update-status">{updateText(props.update, t) || t('Version {v}', { v: info?.version ?? '' })}</span>
+                    {props.update?.status === 'ready' || props.update?.status === 'available' ? (
+                      <button className="button primary small" onClick={() => api.installUpdate()}>
+                        {props.update.status === 'ready' ? t('Restart and update') : t('Download')}
+                      </button>
+                    ) : (
+                      <button className="button ghost small" disabled={props.update?.status === 'checking' || props.update?.status === 'downloading'} onClick={() => api.checkUpdate()}>
+                        {t('Check for updates')}
+                      </button>
+                    )}
+                  </div>
+                  {props.update?.status === 'downloading' && <div className="meter"><span style={{ width: (props.update.percent ?? 0) + '%' }} /></div>}
                 </div>
                 <p className="section-intro">{t('An open-source desktop agent client for System Duo (vLLM Semantic Router), TypeSafe Jev and self-hosted model pools.')}</p>
                 <Field label={t('Conversation archive')} hint={t('Shared with the jev-duo CLI. Contains your messages and attachments.')}>
