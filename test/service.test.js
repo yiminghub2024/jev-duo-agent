@@ -175,3 +175,15 @@ test('TypeSafe without a model pool explains itself and its connection test uses
   assert.equal(call.body.model, 'jev-latest');
   assert.equal(call.headers.authorization, 'Bearer ts-secret');
 });
+
+test('a TypeSafe Jev entry in the model pool is rejected before any request', async (t) => {
+  const { fixture, service, store } = await setup(t);
+  const pub = store.public();
+  store.update({ ...pub, models: [{ id: 'jev', baseUrl: 'https://api.typesafe.ai/v1', model: 'jev-latest', description: '', inputs: ['text'], textBudgetBytes: 8000, apiKey: '' }] });
+  const before = fixture.calls.length;
+  await assert.rejects(
+    service.send({ requestId: 'j', session: 'j', prompt: 'hi', backend: 'typesafe' }),
+    /points to TypeSafe Jev/,
+  );
+  assert.equal(fixture.calls.length, before);
+});

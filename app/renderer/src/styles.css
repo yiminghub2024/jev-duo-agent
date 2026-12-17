@@ -709,3 +709,4 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--text-3); }
 .update-card .meter { margin-top: 10px; }
 .update-status { font-size: 13px; color: var(--text-2); }
 .update-card + .section-intro { margin-top: 4px; }
+.form-warning { margin: -2px 0 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: 12.5px; }

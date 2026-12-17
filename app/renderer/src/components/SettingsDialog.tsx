@@ -105,6 +105,9 @@ function ModelEditor({ model, onChange, onRemove }: { model: ModelEntry; onChang
         </label>
         <button className="icon-button small" title={t('Remove')} onClick={onRemove}><Trash2 size={14} /></button>
       </div>
+      {(/typesafe\.ai/i.test(model.baseUrl) || /^jev-/i.test(model.model)) && (
+        <p className="form-warning">{t('TypeSafe Jev only answers typed questions on /systemone and cannot write replies, so it cannot be a pool model. Set its key under Backends instead, and add chat models here.')}</p>
+      )}
       <div className="grid-2">
         <Field label={t('Base URL')}>
           <input value={model.baseUrl} placeholder="http://127.0.0.1:8000/v1" onChange={(e) => onChange({ ...model, baseUrl: e.target.value })} />

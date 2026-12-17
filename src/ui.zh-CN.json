@@ -237,5 +237,8 @@
   "Version {v} is available": "新版本 {v} 可用",
   "Version {v} is available. This macOS build is unsigned, so download it from GitHub.": "新版本 {v} 可用。当前 macOS 版本未签名，请从 GitHub 下载安装。",
   "Version {v} is ready. Restart to update.": "新版本 {v} 已下载，重启即可更新。",
-  "You are on the latest version.": "已是最新版本。"
+  "You are on the latest version.": "已是最新版本。",
+  "TypeSafe Jev only answers typed questions on /systemone and cannot write replies, so it cannot be a pool model. Set its key under Backends instead, and add chat models here.": "TypeSafe Jev 只通过 /systemone 回答类型化问题，不能生成回复，因此不能作为模型池里的模型。请在“后端服务”里填它的 Key，这里添加对话模型。",
+  "A model in your pool points to TypeSafe Jev, which only answers typed questions and cannot write replies. Remove it from Settings > Model pool and add a chat model.": "模型池里有一个指向 TypeSafe Jev 的模型。Jev 只回答类型化问题，不能生成回复。请在“设置 > 模型池”中删除它，并添加一个对话模型。",
+  "That model has no chat endpoint. Models in the pool must be OpenAI-compatible chat models.": "该模型没有对话接口（/chat/completions）。模型池里只能放 OpenAI 兼容的对话模型。"
 }

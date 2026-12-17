@@ -68,6 +68,10 @@ export function validateConfig({ backend, decision, models }, needsModels = true
     );
   for (const [id, model] of Object.entries(models)) {
     endpoint(model, id);
+    // System One models (TypeSafe Jev) only serve POST /systemone and cannot
+    // be used as generation models in the pool.
+    if (isSystemOne(model))
+      throw new Error(id + ' points to TypeSafe Jev, which only answers typed questions on /systemone and cannot write replies. Remove it from the model pool and add an OpenAI-compatible chat model instead.');
     if (
       !Array.isArray(model.inputs) ||
       !model.inputs.includes('text') ||
@@ -81,6 +85,12 @@ export function validateConfig({ backend, decision, models }, needsModels = true
       throw new Error(id + ' requires textBudgetBytes >= 512');
   }
   return { backend, decision, models };
+}
+
+export const isSystemOne = (model) =>
+  /(^|\.)typesafe\.ai$/i.test(safeHost(model.baseUrl)) || /^jev-/i.test(model.model ?? '');
+function safeHost(url) {
+  try { return new URL(url).hostname; } catch { return ''; }
 }
 
 export const BACKENDS = ['vllm', 'typesafe', 'local'];
