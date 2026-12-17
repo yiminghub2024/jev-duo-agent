@@ -1,7 +1,7 @@
 {
   "name": "jev-duo-agent",
-  "version": "0.1.0",
-  "description": "Capability-aware System One routing and isolated conversation history for OpenClaw",
+  "version": "1.0.0",
+  "description": "Open-source desktop agent client and CLI for System Duo (vLLM Semantic Router), TypeSafe Jev and self-hosted model pools",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -11,7 +11,13 @@
     "jev-duo": "./cli.js"
   },
   "scripts": {
-    "test": "node --test"
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "start": "npm run build && electron .",
+    "preview:web": "vite",
+    "typecheck": "tsc -p app/renderer --noEmit",
+    "test": "node --test",
+    "dist": "npm run build && electron-builder --publish never"
   },
   "openclaw": {
     "extensions": [
@@ -20,5 +26,108 @@
   },
   "dependencies": {
     "commander": "14.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "productName": "Jev Duo",
+  "main": "app/main/main.mjs",
+  "homepage": "https://github.com/yiminghub2024/jev-duo-agent",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yiminghub2024/jev-duo-agent.git"
+  },
+  "author": "Jev Duo contributors",
+  "keywords": [
+    "agent",
+    "llm",
+    "semantic-router",
+    "vllm",
+    "electron",
+    "openclaw",
+    "chat"
+  ],
+  "build": {
+    "appId": "io.github.yiminghub2024.jevduo",
+    "productName": "Jev Duo",
+    "artifactName": "JevDuo-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/main/**",
+      "app/preload/**",
+      "src/**",
+      "dist/renderer/**",
+      "package.json",
+      "!**/*.test.*"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "maintainer": "Jev Duo contributors",
+      "executableName": "jev-duo"
+    },
+    "publish": {
+      "provider": "github",
+      "releaseType": "draft"
+    }
   }
 }

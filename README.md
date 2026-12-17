@@ -1,84 +1,119 @@
-# Jev Duo Agent
+<div align="center">
 
-The Windows and macOS desktop clients start in English. Choose **简体中文** or **English** at the bottom of the sidebar to switch languages. The choice is saved for the next launch.
+<img src="build/icon.png" width="88" alt="Jev Duo" />
 
-**macOS 图形客户端**支持 macOS 15 及以上版本，提供 Apple 芯片与 Intel 两个发行包。解压后打开 `Jev Duo.app`，在“连接设置”中管理模型、Endpoint 和 Key。[macOS 下载与使用说明](macos/README.md)
+# Jev Duo
 
-**Windows 11 x64 客户端**可以在图形界面内选择服务、配置各模型的 Endpoint 和 API Key、管理会话和发送附件。下载 ZIP 后完整解压，双击 `JevDuo.exe` 即可启动。[下载客户端](https://github.com/yiminghub2024/jev-duo-agent/releases/latest/download/JevDuo-Windows-x64.zip) · [Windows 使用说明](desktop/WINDOWS.md)
+**An open-source desktop agent client for System Duo (vLLM Semantic Router), TypeSafe Jev and your own model pool.**
 
-给 OpenClaw 增加 `openclaw jev`，也可以作为独立 CLI 运行。同一段对话可以从读图、读视频切到纯文本模型。后续模型能看到此前的提问和识别结论，原始媒体只随用户本轮显式提供的附件发送。
+One chat can move between a vision model, a video model and a text model.<br/>
+Every follow-up sees what was said before; images and videos are never resent.
 
-## 三种后端
+English · [简体中文](README.zh-CN.md)
 
-| `--backend` | 决策 | 回答问题 |
+<img src="docs/images/chat-light.png" width="860" alt="Jev Duo chat with routing details" />
+
+</div>
+
+## Features
+
+- **Three backends, one window.** Switch per chat between hosted or self-hosted **System Duo**, **TypeSafe Jev** and a **local pool** of OpenAI-compatible models.
+- **Routing you can see.** Each answer shows the model that served it. On System Duo, the decision and trace from the semantic router's `x-vsr-*` headers are one click away.
+- **Capability-aware model pool.** Each model declares the inputs it reads (text, image, video) and a text budget. A turn only goes to models that can read its attachments, and the router or Jev picks among them.
+- **Multimodal history that stays light.** Earlier images and videos are replaced by a short note in later requests, so a text model can answer a follow-up about a chart.
+- **Everything you expect from a chat client.** Streaming with stop, regenerate, edit-and-resend, Markdown with tables and highlighted code, drag-and-drop or paste attachments, chat search, pin, rename, export to Markdown, and keyboard shortcuts.
+- **Assistants.** Named system prompts you pick per chat.
+- **Typed decisions.** Ask System One a choice or yes/no question and get a structured answer.
+- **Private by default.** Conversations live in a local SQLite archive (`~/.jev-duo`). API keys are encrypted with the OS keychain and never reach the web view.
+- **English and Simplified Chinese**, light and dark themes.
+
+| Dark, Simplified Chinese | Settings |
+| --- | --- |
+| <img src="docs/images/chat-dark-zh.png" alt="Dark theme in Chinese" /> | <img src="docs/images/settings.png" alt="Backend settings" /> |
+
+## Download
+
+Get the installer for your system from [Releases](https://github.com/yiminghub2024/jev-duo-agent/releases):
+
+| System | File |
+| --- | --- |
+| macOS 12+ (Apple silicon or Intel) | `JevDuo-<version>-mac-arm64.dmg` / `-x64.dmg` |
+| Windows 10/11 (x64 or Arm) | `JevDuo-<version>-win-x64.exe` / `-arm64.exe` |
+| Linux | `.AppImage` or `.deb` |
+
+Unsigned builds show a warning on first launch. On macOS, right-click the app and choose **Open**.
+
+## Quick start
+
+1. Open **Settings → Backends**.
+2. Paste a System Duo API key from [app.vllm-sr.ai](https://app.vllm-sr.ai/docs), or point the base URL at your own [semantic-router](https://github.com/vllm-project/semantic-router) deployment.
+3. Start a chat. Use the header to change backend or model at any time.
+
+For **TypeSafe** or **Local**, add your models in **Settings → Model pool**: an alias, base URL (usually ending in `/v1`), model ID, a short description the router reads, the inputs the model accepts and its text budget. A local router is optional. Without one, pick a model by hand or keep a single eligible model.
+
+## The three backends
+
+| Backend | Who picks the model | Who answers |
 | --- | --- | --- |
-| `vllm`（默认） | `decide` 调用 System Duo 的 `vllm-sr/d3-flash` | `ask` 调用 `vllm-sr/auto`，由服务端选择实际生成模型。支持文字和内联图片。视频可用于 `decide` 的结构化问题。 |
-| `typesafe` | TypeSafe 云端 `jev-latest` 对候选模型做 Choice 决策，也可直接回答 Choice、Score、Noul 等类型化问题 | 在你配置的 OpenAI 兼容模型上生成回复。只做结构化决策时只需 TypeSafe 密钥。 |
-| `local` | 本地 System One 接口，或能返回候选模型标识的 Chat Completions 接口 | 路由到自定义模型池。每个模型独立配置地址、模型名、输入模态、文本预算和可选的密钥环境变量。 |
+| **System Duo** | The semantic router behind `vllm-sr/auto` | The model the router selected. The client sends `X-Vsr-Debug: true` and shows `x-vsr-selected-model`, `x-vsr-selected-decision` and `x-vsr-trace`. |
+| **TypeSafe Jev** | `jev-latest` makes a Choice among your eligible models | Your OpenAI-compatible model |
+| **Local pool** | Your System One endpoint (`/systemone`) or a chat model that returns one alias | Your OpenAI-compatible model |
 
-## 安装
+All calls use public APIs only: Chat Completions (streaming over SSE) and System One.
 
-使用 Node.js 22.16 或以上版本。OpenClaw 插件入口使用宿主提供的 CLI 注册接口，独立运行时只依赖 Commander。
+## How a turn is built
+
+1. Models that can't read this turn's attachments, or whose text budget is too small, are filtered out.
+2. With more than one candidate, the decision service picks one from the allowed aliases. It sees only this turn's text, attachment kinds and a short excerpt of the last two turns.
+3. Complete question-and-answer pairs are added from newest to oldest until the model's text budget is reached. Earlier attachments become `[Earlier attachments: image]`.
+4. Only a complete answer is committed, in one SQLite transaction, with the backend, served model and routing headers. Media is deduplicated by SHA-256. A stopped or failed request leaves nothing behind.
+
+## Command line and OpenClaw
+
+The same core ships as a CLI and an [OpenClaw](https://github.com/openclaw/openclaw) plugin, sharing the desktop app's archive.
 
 ```sh
-git clone https://github.com/yiminghub2024/jev-duo-agent.git
-cd jev-duo-agent
 npm ci
-node cli.js --help
-npm test
-```
+export VLLM_SR_API_KEY=...
+node cli.js ask "Which month sold the most?" --session report --file sales.png
+node cli.js ask "Turn that into one sentence" --session report
+node cli.js decide examples/decision.json --backend typesafe
+node cli.js history --session report
 
-已安装 OpenClaw 的用户可在仓库目录下注册插件。后续示例中的 `node cli.js` 均可替换为 `openclaw jev`。
-
-```sh
-openclaw plugins install --link .
-openclaw plugins enable jev-duo-agent
+# As an OpenClaw plugin
+openclaw plugins install --link . && openclaw plugins enable jev-duo-agent
 openclaw jev --help
 ```
 
-## 第一次对话
+Use `--backend local --config config.local.json` with a copy of [`examples/models.json`](examples/models.json) for a self-hosted pool. `JEV_BACKEND`, `JEV_CONFIG` and `JEV_DATA_DIR` set defaults.
 
-配置环境变量 `VLLM_SR_API_KEY` 后，在同一会话先看图，再做文本追问。把文件名换成自己的图片。
+## Development
 
-```sh
-node cli.js ask "读出图表中销量最高的月份" --session report --file sales.png
-node cli.js ask "把刚才的结论改写成周报的一句话" --session report
-node cli.js history --session report
-```
-
-TypeSafe 可以直接运行仓库自带的结构化决策示例。设置 `TYPESAFE_API_KEY` 后执行：
+Requires Node.js 22.16 or newer.
 
 ```sh
-node cli.js decide examples/decision.json --backend typesafe
+npm ci
+npm run dev          # Electron with live reload
+npm run preview:web  # the interface in a browser with sample data, no backend
+npm test             # core, desktop service and CLI tests against a local HTTP fixture
+npm run typecheck
+npm run dist         # installers for the current OS in release/
 ```
 
-决策文件包含 `state` 和 `questions`。可以传 `--file` 加入本轮材料。TypeSafe 的图像决策支持符合其尺寸限制的 PNG/JPEG，System Duo 的决策接口可接收图片或视频。加上 `--session report` 会保存结构化结果，之后用 `ask --session report` 可以引用该结果。独立调用 `decide` 时以文件中的 state 为准。
-
-## 本地模型池与混合部署
-
-复制 `examples/models.json` 为 `config.local.json`，把示例端口和模型名替换成已经部署的服务。URL 指向 API 根路径（通常以 `/v1` 结尾）。`writer` 和 `vision` 是本地别名，`model` 是该服务实际接受的模型 ID。为需要凭证的端点增加 `"keyEnv": "MY_MODEL_KEY"`，再设置该环境变量。
-
-```sh
-node cli.js ask "总结会议视频" --backend local --config config.local.json --session meeting --file meeting.mp4
-node cli.js ask "列出刚才的三个要点" --backend local --config config.local.json --session meeting --model writer
-node cli.js ask "把三个要点写成邮件" --backend typesafe --config config.local.json --session meeting
+```
+src/            core: routing, history budget, SQLite archive, SSE reader (shared by CLI and app)
+app/main/       Electron main process: IPC, settings store with OS-encrypted keys
+app/preload/    the only bridge between the window and the main process
+app/renderer/   React interface
+test/           node:test suites and the OpenAI/System One fixture server
 ```
 
-本地决策模型使用 `localDecision.protocol = "systemone"`，请求发往 `/systemone`。若部署的是 OpenAI 兼容的生成式路由器，设为 `"chat"` 并更换对应地址及模型名。生成模型统一调用 `/chat/completions`。示例中的 `video` 要求该端点支持内联 `video_url` 扩展，请按实际部署填写 `inputs`。可用 `JEV_CONFIG`、`JEV_BACKEND` 设置 CLI 默认值。
+Pushing a `v*` tag builds macOS, Windows and Linux installers and attaches them to a draft release.
 
-## 一轮请求如何构建
+## Relationship to vLLM Semantic Router
 
-1. 按本轮附件与文本大小过滤候选模型。手选的模型也经过同一检查。没有候选时在发请求前报错。
-2. 有多个候选时，由决策服务从允许的别名中选择。它只接收本轮问题文本、附件类型和最近两轮的文字摘录。单一候选或显式指定模型时直接执行。托管 System Duo 的生成路由由服务内部完成。
-3. 根据选中模型的 `textBudgetBytes` 从新到旧加入完整问答对。历史消息的 `content` 都是字符串；附件只留下类型说明和上一轮的回答。纯文本轮连当前消息也是字符串。要求重新查看细节时，重新附上原文件。
-4. 收到有效回答后，在一个 SQLite 事务中写入提问、回复、后端、模型以及媒体引用。媒体字节按 SHA-256 去重。请求失败时不会留下半轮记录。同时写同一会话时，基于旧历史生成的迟到结果会报告冲突，用户可按新历史重新提问。
+Following the discussion in [vllm-project/semantic-router#7304](https://github.com/vllm-project/semantic-router/issues/7304), Jev Duo stays a standalone project that depends only on public APIs. The integration notes proposed for the semantic-router docs are in [docs/semantic-router-integration.md](docs/semantic-router-integration.md).
 
-`--session` 是本地数据库里的对话标识。默认数据库在 `~/.jev-duo/history.sqlite`，可用 `JEV_DATA_DIR` 指定位置。这个入口独立于 OpenClaw 主会话，数据库保留所有已提交的轮次。每次最多读取最近 64 轮，再按模型文本预算裁剪。字节预算便于跨模型配置，实际部署时请为输出和视觉 token 预留上下文空间。归档包含原始附件与对话明文，请选择当前用户专用的数据目录。
+## License
 
-## 上游与接口资料
-
-项目采用 OpenClaw 的原生 CLI 插件接口，仅扩展 `openclaw jev` 下的命令。选型时（2026-11-23）OpenClaw 在 GitHub 有 395,062 Stars，采用 MIT 许可证。本仓库独立实现会话归档和请求适配。
-
-- [OpenClaw](https://github.com/openclaw/openclaw) · [CLI 插件接口](https://docs.openclaw.ai/plugins/sdk-overview/cli-and-discovery)
-- [System Duo API](https://app.vllm-sr.ai/docs)
-- [TypeSafe Jev](https://docs.typesafe.ai/introduction) · [图像输入限制](https://docs.typesafe.ai/images)
+[MIT](LICENSE)

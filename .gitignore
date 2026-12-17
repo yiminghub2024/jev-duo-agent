@@ -1,6 +1,9 @@
 node_modules/
 dist/
+release/
 .env*
 *.sqlite*
 config.local.json
 .jev-duo/
+.DS_Store
+*.log

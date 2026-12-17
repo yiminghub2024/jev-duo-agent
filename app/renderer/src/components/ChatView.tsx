@@ -1,0 +1,288 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Cloud, Cpu, Download, ImageIcon, KeyRound, Server, Sparkles, Type, Video } from 'lucide-react';
+import {
+  api, newId, type Backend, type Conversation, type ConversationSettings, type PendingFile, type Settings, type Turn,
+} from '../api';
+import { useT, type T } from '../i18n';
+import { Composer, filesFromBrowser } from './Composer';
+import { Dropdown, type Option } from './Dropdown';
+import { AssistantMessage, UserMessage } from './Message';
+
+export const backendLabel = (b: string, t: T) =>
+  ({ vllm: t('System Duo'), typesafe: t('TypeSafe Jev'), local: t('Local pool') })[b] ?? b;
+
+export function backendOptions(t: T): Option<Backend>[] {
+  return [
+    { value: 'vllm', label: t('System Duo'), description: t('vLLM Semantic Router picks the model for each turn'), icon: <Cloud size={15} /> },
+    { value: 'typesafe', label: t('TypeSafe Jev'), description: t('Jev chooses among your own OpenAI-compatible models'), icon: <Sparkles size={15} /> },
+    { value: 'local', label: t('Local pool'), description: t('Your System One router and self-hosted models'), icon: <Server size={15} /> },
+  ];
+}
+
+/** Explain common core errors in the user's language. */
+export function friendlyError(message: string, t: T) {
+  if (/^Set [A-Z_]+ for /.test(message) || /HTTP 401/.test(message)) return t('Add a valid API key for this backend in Settings.');
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND/.test(message)) return t('Could not reach the service. Check the endpoint in Settings.');
+  return t(message);
+}
+
+interface Pending {
+  requestId: string;
+  prompt: string;
+  files: PendingFile[];
+  reply: string;
+  model?: string;
+  error?: string;
+  replaceLast: boolean;
+}
+
+interface Props {
+  session: string;
+  conversation?: Conversation;
+  settings: Settings;
+  onChanged(): void;
+  onOpenSettings(tab?: string): void;
+}
+
+export function ChatView({ session, conversation, settings, onChanged, onOpenSettings }: Props) {
+  const t = useT();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [input, setInput] = useState('');
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [draft, setDraft] = useState<ConversationSettings>({});
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+
+  const conv: ConversationSettings = { ...draft, ...conversation?.settings };
+  const backend: Backend = conv.backend ?? settings.backend;
+  const assistantId = conv.assistantId ?? settings.assistants[0]?.id;
+
+  useEffect(() => {
+    setTurns([]);
+    api.history(session).then(setTurns).catch(() => setTurns([]));
+  }, [session]);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [turns, pending?.reply, pending?.error, pending?.model]);
+
+  async function updateConv(next: ConversationSettings) {
+    const merged = { ...conv, ...next };
+    if (conversation) {
+      await api.saveConversation(session, { settings: merged });
+      onChanged();
+    } else setDraft(merged);
+  }
+
+  const modelOptions = useMemo<Option<string>[]>(() => {
+    if (backend === 'vllm')
+      return [{ value: 'auto', label: t('Auto'), description: t('The semantic router selects the model'), icon: <Sparkles size={15} /> }];
+    const icons = (inputs: string[]) => (
+      <span className="input-icons">
+        <Type size={12} />
+        {inputs.includes('image') && <ImageIcon size={12} />}
+        {inputs.includes('video') && <Video size={12} />}
+      </span>
+    );
+    return [
+      { value: 'auto', label: t('Auto'), description: backend === 'typesafe' ? t('Jev picks the best model each turn') : t('Your router picks the best model each turn'), icon: <Sparkles size={15} /> },
+      ...settings.models.filter((m) => m.enabled !== false).map((m) => ({
+        value: m.id, label: m.id, description: (m.description || m.model), icon: <Cpu size={15} />, extra: icons(m.inputs),
+      })),
+    ];
+  }, [backend, settings.models, t]);
+  const model = modelOptions.some((o) => o.value === conv.model) ? conv.model! : 'auto';
+
+  const missing =
+    backend === 'local'
+      ? !settings.models.length && t('Add at least one model to your local pool.')
+      : !settings.providers[backend].apiKey && t('Add your {name} API key to start chatting.', { name: backendLabel(backend, t) });
+
+  async function run(prompt: string, sendFiles: PendingFile[], replaceLast: boolean) {
+    const requestId = newId();
+    stick.current = true;
+    setPending({ requestId, prompt, files: sendFiles, reply: '', replaceLast });
+    const off = api.onChatEvent((e) => {
+      if (e.requestId !== requestId) return;
+      setPending((p) => p && (e.type === 'route' ? { ...p, model: e.model } : { ...p, reply: p.reply + e.text }));
+    });
+    try {
+      if (!conversation) {
+        const title = prompt.replace(/\s+/g, ' ').slice(0, 60);
+        await api.saveConversation(session, { settings: conv, title });
+        onChanged();
+      }
+      await api.send({
+        requestId, session, prompt, backend, model, assistantId, replaceLast,
+        attachments: sendFiles.map((f) =>
+          f.digest ? { digest: f.digest, mime: f.mime } : f.path ? { path: f.path } : { mime: f.mime, data: f.data }),
+      });
+      setTurns(await api.history(session));
+      setPending(null);
+    } catch (err) {
+      setPending((p) => p && { ...p, error: friendlyError((err as Error).message, t) });
+    } finally {
+      off();
+      onChanged();
+    }
+  }
+
+  function send() {
+    const prompt = input.trim();
+    if (!prompt || (pending && !pending.error)) return;
+    setInput('');
+    setFiles([]);
+    run(prompt, files, false);
+  }
+
+  const last = turns.at(-1);
+  const lastFiles = (turn: Turn): PendingFile[] =>
+    turn.attachments.map((a) => ({ key: a.digest, name: a.kind, mime: a.mime, kind: a.kind, size: 0, digest: a.digest }));
+  const shown = pending?.replaceLast ? turns.slice(0, -1) : turns;
+  const busy = !!pending && !pending.error;
+  const assistant = settings.assistants.find((a) => a.id === assistantId);
+
+  const suggestions = [
+    t('Summarize the key points of an image or chart'),
+    t('Explain how semantic routing chooses a model'),
+    t('Draft a short project update email'),
+    t('Review this code snippet for bugs'),
+  ];
+
+  return (
+    <main
+      className="chat"
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
+      onDrop={async (e) => {
+        e.preventDefault();
+        setDragging(false);
+        const dropped = await filesFromBrowser(e.dataTransfer.files);
+        setFiles((f) => [...f, ...dropped]);
+      }}
+    >
+      <header className="chat-header drag">
+        <div className="chat-title no-drag">{conversation?.title || t('New chat')}</div>
+        <div className="header-controls no-drag">
+          <Dropdown title={t('Backend')} value={backend} options={backendOptions(t)} onChange={(b) => updateConv({ backend: b, model: 'auto' })} align="right" />
+          <Dropdown title={t('Model')} value={model} options={modelOptions} onChange={(m) => updateConv({ model: m })} align="right" />
+          {conversation && turns.length > 0 && (
+            <button className="icon-button" title={t('Export as Markdown')} onClick={() => api.exportConversation(session, conversation.title)}>
+              <Download size={17} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div
+        className="messages"
+        ref={scroller}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+      >
+        {shown.length === 0 && !pending ? (
+          <div className="empty">
+            <div className="empty-mark">J</div>
+            <h1>{t('How can I help today?')}</h1>
+            <p className="empty-sub">
+              {backendLabel(backend, t)} · {model === 'auto' ? t('Auto') : model}
+            </p>
+            {missing ? (
+              <button className="setup-callout" onClick={() => onOpenSettings(backend === 'local' ? 'models' : 'backends')}>
+                <KeyRound size={16} />
+                <span>{missing}</span>
+                <strong>{t('Open settings')}</strong>
+              </button>
+            ) : (
+              <div className="suggestions">
+                {suggestions.map((s) => (
+                  <button key={s} className="suggestion" onClick={() => setInput(s)}>{s}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="thread">
+            {shown.map((turn) => {
+              const isLast = turn === last && !pending;
+              return (
+                <div key={turn.seq} className="turn">
+                  <UserMessage
+                    text={turn.prompt}
+                    attachments={turn.attachments}
+                    onEdit={isLast ? (text) => run(text, lastFiles(turn), true) : undefined}
+                  />
+                  <AssistantMessage
+                    text={turn.reply}
+                    model={turn.model}
+                    backendLabel={backendLabel(turn.backend, t)}
+                    routing={turn.routing}
+                    onRegenerate={isLast ? () => run(turn.prompt, lastFiles(turn), true) : undefined}
+                  />
+                </div>
+              );
+            })}
+            {pending && (
+              <div className="turn">
+                <UserMessage text={pending.prompt} pending={pending.files.filter((f) => !f.digest)} attachments={pending.files.filter((f) => f.digest).map((f) => ({ digest: f.digest!, mime: f.mime, kind: f.kind }))} />
+                <AssistantMessage
+                  text={pending.reply}
+                  model={pending.model}
+                  waiting={!pending.error && !pending.reply}
+                  streaming={!pending.error && !!pending.reply}
+                  error={pending.error}
+                  onRetry={() => run(pending.prompt, pending.files, pending.replaceLast)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="composer-wrap">
+        <Composer
+          value={input}
+          onChange={setInput}
+          files={files}
+          onFiles={setFiles}
+          busy={busy}
+          onSend={send}
+          onStop={() => pending && api.abort(pending.requestId)}
+          sendOnEnter={settings.sendOnEnter}
+          placeholder={t('Message {name}…', { name: assistant?.name ? t(assistant.name) : 'Jev Duo' })}
+          focusKey={session}
+          footer={
+            settings.assistants.length > 1 && (
+              <Dropdown
+                compact
+                up
+                title={t('Assistant')}
+                value={assistantId}
+                onChange={(id) => updateConv({ assistantId: id })}
+                options={settings.assistants.map((a) => ({
+                  value: a.id, label: t(a.name), description: a.prompt.slice(0, 80) || t('No system prompt'),
+                  icon: <span className="assistant-icon">{a.icon || '✦'}</span>,
+                }))}
+              />
+            )
+          }
+        />
+        <p className="composer-hint">{t('Earlier images and videos are never resent. Attach them again to look closer.')}</p>
+      </div>
+
+      {dragging && (
+        <div className="drop-overlay">
+          <div>
+            <ImageIcon size={28} />
+            <p>{t('Drop images or videos to attach')}</p>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

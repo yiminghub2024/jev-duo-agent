@@ -14,26 +14,38 @@ const mediaTypes = {
   '.mkv': 'video/x-matroska',
 };
 
+export const MEDIA_LIMIT = 32 * 1024 * 1024;
+
+export function mimeFor(name) {
+  const mime = mediaTypes[extname(name).toLowerCase()];
+  if (!mime) throw new Error('Unsupported attachment extension: ' + extname(name));
+  return mime;
+}
+
+export function mediaFromBytes(mime, bytes) {
+  if (!Object.values(mediaTypes).includes(mime))
+    throw new Error('Unsupported attachment type: ' + mime);
+  const data = Buffer.from(bytes);
+  return {
+    kind: mime.split('/')[0],
+    mime,
+    bytes: data,
+    digest: createHash('sha256').update(data).digest('hex'),
+  };
+}
+
 export function loadMedia(paths) {
   let total = 0;
   return paths.map((path) => {
-    const mime = mediaTypes[extname(path).toLowerCase()];
-    if (!mime)
-      throw new Error('Unsupported attachment extension: ' + extname(path));
+    const mime = mimeFor(path);
     total += statSync(path).size;
-    if (total > 32 * 1024 * 1024)
+    if (total > MEDIA_LIMIT)
       throw new Error('Attachments exceed the 32 MiB client limit');
-    const bytes = readFileSync(path);
-    return {
-      kind: mime.split('/')[0],
-      mime,
-      bytes,
-      digest: createHash('sha256').update(bytes).digest('hex'),
-    };
+    return mediaFromBytes(mime, readFileSync(path));
   });
 }
 
-async function request(service, path, body, extraHeaders = {}) {
+async function request(service, path, body, extraHeaders = {}, signal) {
   const key = service.apiKey || (service.keyEnv && process.env[service.keyEnv]);
   if (service.keyEnv && !key)
     throw new Error('Set ' + service.keyEnv + ' for ' + service.model);
@@ -44,7 +56,9 @@ async function request(service, path, body, extraHeaders = {}) {
     headers,
     body: JSON.stringify(body),
     redirect: 'error',
-    signal: AbortSignal.timeout(120000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(600000)])
+      : AbortSignal.timeout(120000),
   });
   if (!response.ok)
     throw new Error(
@@ -73,11 +87,15 @@ function previousPrompt(turn) {
 }
 const size = (msg) => Buffer.byteLength(JSON.stringify(msg));
 
-export function messagesFor(model, history, prompt, media) {
+export function messagesFor(model, history, prompt, media, system) {
   if (media.some((file) => !model.inputs.includes(file.kind)))
     throw new Error('Model cannot read the current attachment');
   const current = { role: 'user', content: prompt };
-  let left = model.textBudgetBytes - size(current);
+  const instructions = system?.trim()
+    ? { role: 'system', content: system.trim() }
+    : undefined;
+  let left =
+    model.textBudgetBytes - size(current) - (instructions ? size(instructions) : 0);
   if (left < 0) throw new Error('Current prompt exceeds the model text budget');
   const messages = [current];
   for (const turn of [...history].reverse()) {
@@ -102,10 +120,11 @@ export function messagesFor(model, history, prompt, media) {
       }),
     ];
   }
+  if (instructions) messages.unshift(instructions);
   return messages;
 }
 
-export async function decide(service, state, questions, media = [], backend) {
+export async function decide(service, state, questions, media = [], backend, signal) {
   if (service.protocol !== 'systemone')
     throw new Error('Typed decisions require the systemone protocol');
   const body = { model: service.model, state, questions };
@@ -141,7 +160,9 @@ export async function decide(service, state, questions, media = [], backend) {
       );
     }
   }
-  const result = await post(service, '/systemone', body, headers);
+  const result = await (
+    await request(service, '/systemone', body, headers, signal)
+  ).json();
   for (const id of Object.keys(questions)) {
     if (!result.answers?.[id] || result.answers[id].error)
       throw new Error('Missing or failed decision: ' + id);
@@ -149,7 +170,7 @@ export async function decide(service, state, questions, media = [], backend) {
   return result.answers;
 }
 
-async function select(config, history, prompt, media, override) {
+async function select(config, history, prompt, media, override, signal) {
   const pool = Object.entries(config.models).filter(
     ([, m]) =>
       media.every((f) => m.inputs.includes(f.kind)) &&
@@ -178,6 +199,8 @@ async function select(config, history, prompt, media, override) {
   const criteria = Object.fromEntries(
     pool.map(([id, m]) => [id, m.description || m.model]),
   );
+  if (!config.decision)
+    throw new Error('Configure a local router to choose between models automatically');
   let id;
   if (config.decision.protocol === 'systemone') {
     const answers = await decide(config.decision, state, {
@@ -187,10 +210,10 @@ async function select(config, history, prompt, media, override) {
           'Choose the best generation model for the current user request.',
         criteria,
       },
-    });
+    }, [], config.backend, signal);
     id = answers.route.choice;
   } else {
-    const result = await post(config.decision, '/chat/completions', {
+    const result = await (await request(config.decision, '/chat/completions', {
       model: config.decision.model,
       messages: [
         {
@@ -201,7 +224,7 @@ async function select(config, history, prompt, media, override) {
         },
         { role: 'user', content: state },
       ],
-    });
+    }, {}, signal)).json();
     id = result.choices?.[0]?.message?.content?.trim();
   }
   if (!eligible.has(id))
@@ -211,6 +234,15 @@ async function select(config, history, prompt, media, override) {
   return id;
 }
 
+/**
+ * Answer one turn. Options:
+ * - stream / onText: stream deltas from Chat Completions SSE
+ * - showReason: request System Duo routing headers (vllm backend)
+ * - system: assistant instructions sent as a system message
+ * - signal: AbortSignal that cancels routing and generation
+ * - onRoute(id, model): called once the generation model is chosen
+ * - replaceLast: regenerate (or edit) the latest turn instead of appending
+ */
 export async function ask(
   config,
   archive,
@@ -224,15 +256,23 @@ export async function ask(
     throw new Error('A session and non-empty prompt are required');
   if (plain(prompt) !== prompt)
     throw new Error('Pass inline media as a file attachment');
-  const history = archive.history(session);
-  const id = await select(config, history, prompt, media, override);
+  let history = archive.history(session);
+  let seq = (history.at(-1)?.seq ?? 0) + 1;
+  if (options.replaceLast) {
+    if (!history.length) throw new Error('There is no turn to regenerate');
+    seq = history.at(-1).seq;
+    history = history.slice(0, -1);
+  }
+  const { signal } = options;
+  const id = await select(config, history, prompt, media, override, signal);
   const model = config.models[id];
-  const messages = messagesFor(model, history, prompt, media);
+  options.onRoute?.(id, model.model);
+  const messages = messagesFor(model, history, prompt, media, options.system);
   const debug = config.backend === 'vllm' && options.showReason === true;
   const body = { model: model.model, messages };
   if (options.stream) body.stream = true;
   const response = await request(model, '/chat/completions', body,
-    debug ? { 'X-Vsr-Debug': 'true' } : {});
+    debug ? { 'X-Vsr-Debug': 'true' } : {}, signal);
   let completion;
   if (options.stream) {
     completion = await readCompletion(response, options.onText);
@@ -251,13 +291,14 @@ export async function ask(
   } : undefined;
   archive.append({
     session,
-    seq: (history.at(-1)?.seq ?? 0) + 1,
+    seq,
     prompt,
     reply,
     backend: config.backend,
     model: served,
     routing,
     media,
+    replace: options.replaceLast === true,
   });
-  return { route: id, model: served, reply };
+  return { route: id, model: served, reply, seq, routing };
 }
