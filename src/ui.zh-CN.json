@@ -208,5 +208,20 @@
   "There is no turn to regenerate": "没有可以重新生成的回答",
   "The archived attachment is no longer available": "存档中的附件已不可用",
   "Conversation changed during inference. Submit again to use the latest history.": "生成期间会话已变化，请基于最新历史重新提问。",
-  "Add a router or a model first": "请先添加路由或模型"
+  "Add a router or a model first": "请先添加路由或模型",
+  "Add level": "添加等级",
+  "Jev (jev-latest) is a System One model: it answers typed questions over POST /systemone and does not generate text. In chat it picks one of the models in your model pool; on the Decisions page it answers directly.": "Jev（jev-latest）是 System One 模型：通过 POST /systemone 回答类型化问题，不生成文本。对话时它从你的模型池中选择一个模型来回答；在“结构化决策”页面它直接给出答案。",
+  "Jev routing": "Jev 路由",
+  "Not urgent": "不紧急",
+  "Rubric, lowest to highest": "评分标准（从低到高）",
+  "Score": "评分",
+  "Somewhat urgent": "较紧急",
+  "System Duo reads text and images only. For video, switch to Local pool with a video model.": "System Duo 只支持文本和图片。处理视频请切换到本地模型池，并配置支持视频的模型。",
+  "System One model: jev-latest routes to your own chat models": "System One 模型：jev-latest 在你自己的对话模型间路由",
+  "TypeSafe Jev picks a model but does not write replies. Add chat models for it to route to.": "TypeSafe Jev 只负责选择模型，不生成回答。请添加对话模型供它选择。",
+  "Urgent": "紧急",
+  "What this level means": "该等级的含义",
+  "jev-latest picks one of your models each turn": "每轮由 jev-latest 从你的模型中选择",
+  "TypeSafe Jev only answers typed questions and does not write replies. Add chat models in Settings > Model pool for Jev to choose from, or use Decisions.": "TypeSafe Jev 只回答类型化问题，不生成回答。请在“设置 > 模型池”中添加对话模型供 Jev 选择，或使用“结构化决策”。",
+  "Add at least one model in Settings > Model pool.": "请在“设置 > 模型池”中至少添加一个模型。"
 }

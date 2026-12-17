@@ -160,3 +160,18 @@ test('typed decisions go to System One and can be archived', async (t) => {
   assert.equal(fixture.calls.at(-1).body.model, 'jev-latest');
   assert.equal(service.history('d')[0].model, 'jev-latest');
 });
+
+test('TypeSafe without a model pool explains itself and its connection test uses System One', async (t) => {
+  const { fixture, service, store } = await setup(t);
+  store.update({ ...store.public(), models: [] });
+  await assert.rejects(
+    service.send({ requestId: 't', session: 't', prompt: 'hi', backend: 'typesafe' }),
+    /only answers typed questions/,
+  );
+  const probe = await service.probe('typesafe');
+  assert.equal(probe.ok, true);
+  const call = fixture.calls.at(-1);
+  assert.equal(call.path, '/v1/systemone');
+  assert.equal(call.body.model, 'jev-latest');
+  assert.equal(call.headers.authorization, 'Bearer ts-secret');
+});

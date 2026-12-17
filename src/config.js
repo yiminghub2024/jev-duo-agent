@@ -120,6 +120,12 @@ export function fromProfile(profile, backend, needsModels = true) {
         .filter((m) => m.enabled !== false)
         .map(({ id, enabled, apiKey, ...m }) => [id, withKey(m, apiKey)]),
     );
+    // TypeSafe Jev is a System One model: it answers typed questions and
+    // never generates text, so chat needs the user's own models to route to.
+    if (needsModels && !Object.keys(models).length)
+      throw new Error(backend === 'typesafe'
+        ? 'TypeSafe Jev only answers typed questions and does not write replies. Add chat models in Settings > Model pool for Jev to choose from, or use Decisions.'
+        : 'Add at least one model in Settings > Model pool.');
   }
   return validateConfig({ backend, decision, models }, needsModels);
 }

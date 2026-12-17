@@ -7,7 +7,7 @@ import { formatSize } from './Composer';
 import { Dropdown } from './Dropdown';
 import { CopyButton } from './Markdown';
 
-type QType = 'choice' | 'noul';
+type QType = 'choice' | 'score' | 'noul';
 interface Criterion { key: string; label: string; description: string }
 
 const sample = (t: (s: string) => string) => ({
@@ -27,6 +27,9 @@ export function DecisionView({ settings }: { settings: Settings }) {
   const [state, setState] = useState(start.state);
   const [instructions, setInstructions] = useState(start.instructions);
   const [criteria, setCriteria] = useState<Criterion[]>(start.criteria);
+  const [levels, setLevels] = useState<Criterion[]>(() => [
+    t('Not urgent'), t('Somewhat urgent'), t('Urgent'),
+  ].map((description) => ({ key: newId(), label: '', description })));
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [json, setJson] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +40,9 @@ export function DecisionView({ settings }: { settings: Settings }) {
     if (json !== null) return JSON.parse(json) as Record<string, unknown>;
     return type === 'choice'
       ? { decision: { type: 'choice', instructions, criteria: Object.fromEntries(criteria.filter((c) => c.label.trim()).map((c) => [c.label.trim(), c.description])) } }
-      : { decision: { type: 'noul', instructions } };
+      : type === 'score'
+        ? { decision: { type: 'score', instructions, criteria: levels.filter((l) => l.description.trim()).map((l) => l.description.trim()) } }
+        : { decision: { type: 'noul', instructions } };
   };
 
   async function run() {
@@ -111,12 +116,28 @@ export function DecisionView({ settings }: { settings: Settings }) {
               <>
                 <div className="segmented">
                   <button className={type === 'choice' ? 'on' : ''} onClick={() => setType('choice')}>{t('Choice')}</button>
+                  <button className={type === 'score' ? 'on' : ''} onClick={() => setType('score')}>{t('Score')}</button>
                   <button className={type === 'noul' ? 'on' : ''} onClick={() => setType('noul')}>{t('Yes / no probability')}</button>
                 </div>
                 <label className="field">
                   <span className="field-label">{t('Instructions')}</span>
                   <input value={instructions} onChange={(e) => setInstructions(e.target.value)} />
                 </label>
+                {type === 'score' && (
+                  <div className="criteria">
+                    <span className="field-label">{t('Rubric, lowest to highest')}</span>
+                    {levels.map((c, i) => (
+                      <div className="criterion" key={c.key}>
+                        <span className="level-index">{i}</span>
+                        <input value={c.description} placeholder={t('What this level means')} onChange={(e) => setLevels(levels.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+                        <button className="icon-button small" disabled={levels.length <= 2} onClick={() => setLevels(levels.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                      </div>
+                    ))}
+                    <button className="button dashed small" onClick={() => setLevels([...levels, { key: newId(), label: '', description: '' }])}>
+                      <Plus size={14} /> {t('Add level')}
+                    </button>
+                  </div>
+                )}
                 {type === 'choice' && (
                   <div className="criteria">
                     <span className="field-label">{t('Options')}</span>
@@ -148,6 +169,7 @@ export function DecisionView({ settings }: { settings: Settings }) {
               {Object.entries(result).map(([id, answer]) => (
                 <div key={id} className="result">
                   {'choice' in answer && <div className="result-big">{String(answer.choice)}</div>}
+                  {'score' in answer && <div className="result-big">{t('Score')} {String(answer.score)}</div>}
                   {'noul' in answer && typeof answer.noul === 'number' && (
                     <div className="result-meter">
                       <div className="result-big">{(answer.noul * 100).toFixed(1)}%</div>
