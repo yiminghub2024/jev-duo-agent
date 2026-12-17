@@ -150,12 +150,23 @@ export class AgentService {
       : config.decision;
     if (!target) throw new Error('Add a router or a model first');
     const key = target.apiKey || (target.keyEnv && process.env[target.keyEnv]);
+    const headers = key ? { authorization: 'Bearer ' + key } : {};
+    const base = target.baseUrl.replace(/\/+$/, '');
     const started = Date.now();
-    const response = await fetch(target.baseUrl.replace(/\/+$/, '') + '/models', {
-      headers: key ? { authorization: 'Bearer ' + key } : {},
-      redirect: 'error',
-      signal: AbortSignal.timeout(10000),
-    });
+    // TypeSafe only serves POST /systemone, so ask Jev one tiny yes/no question.
+    const response = backend === 'typesafe'
+      ? await fetch(base + '/systemone', {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            model: target.model,
+            state: 'ping',
+            questions: { ping: { type: 'noul', instructions: 'The state is the word ping.' } },
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+        })
+      : await fetch(base + '/models', { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
     return { ok: response.ok, status: response.status, ms: Date.now() - started };
   }
 

@@ -56,7 +56,7 @@ For **TypeSafe** or **Local**, add your models in **Settings → Model pool**: a
 | Backend | Who picks the model | Who answers |
 | --- | --- | --- |
 | **System Duo** | The semantic router behind `vllm-sr/auto` | The model the router selected. The client sends `X-Vsr-Debug: true` and shows `x-vsr-selected-model`, `x-vsr-selected-decision` and `x-vsr-trace`. |
-| **TypeSafe Jev** | `jev-latest` makes a Choice among your eligible models | Your OpenAI-compatible model |
+| **TypeSafe Jev** | `jev-latest` (a System One model on `POST /systemone`) makes a Choice among your eligible models. Jev itself never writes replies, so add at least one chat model to the model pool. | Your OpenAI-compatible model |
 | **Local pool** | Your System One endpoint (`/systemone`) or a chat model that returns one alias | Your OpenAI-compatible model |
 
 All calls use public APIs only: Chat Completions (streaming over SSE) and System One.

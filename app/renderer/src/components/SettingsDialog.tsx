@@ -235,7 +235,7 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                 </div>
                 <div className="card">
                   <div className="card-head"><Sparkles size={16} /><strong>{t('TypeSafe Jev')}</strong><span className="tag">jev-latest</span></div>
-                  <p className="card-text">{t('Jev chooses among the models in your model pool and answers typed decisions.')}</p>
+                  <p className="card-text">{t('Jev (jev-latest) is a System One model: it answers typed questions over POST /systemone and does not generate text. In chat it picks one of the models in your model pool; on the Decisions page it answers directly.')}</p>
                   <div className="grid-2">
                     <Field label={t('Base URL')}><input value={draft.providers.typesafe.baseUrl} onChange={(e) => setProvider('typesafe', { baseUrl: e.target.value })} /></Field>
                     <Field label={t('API key')}><KeyInput value={draft.providers.typesafe.apiKey} onChange={(apiKey) => setProvider('typesafe', { apiKey })} /></Field>

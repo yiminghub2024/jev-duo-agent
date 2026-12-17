@@ -14,13 +14,15 @@ export const backendLabel = (b: string, t: T) =>
 export function backendOptions(t: T): Option<Backend>[] {
   return [
     { value: 'vllm', label: t('System Duo'), description: t('vLLM Semantic Router picks the model for each turn'), icon: <Cloud size={15} /> },
-    { value: 'typesafe', label: t('TypeSafe Jev'), description: t('Jev chooses among your own OpenAI-compatible models'), icon: <Sparkles size={15} /> },
+    { value: 'typesafe', label: t('TypeSafe Jev'), description: t('System One model: jev-latest routes to your own chat models'), icon: <Sparkles size={15} /> },
     { value: 'local', label: t('Local pool'), description: t('Your System One router and self-hosted models'), icon: <Server size={15} /> },
   ];
 }
 
 /** Explain common core errors in the user's language. */
-export function friendlyError(message: string, t: T) {
+export function friendlyError(message: string, t: T, backend?: Backend) {
+  if (backend === 'vllm' && /No configured model supports this input/.test(message))
+    return t('System Duo reads text and images only. For video, switch to Local pool with a video model.');
   if (/^Set [A-Z_]+ for /.test(message) || /HTTP 401/.test(message)) return t('Add a valid API key for this backend in Settings.');
   if (/fetch failed|ECONNREFUSED|ENOTFOUND/.test(message)) return t('Could not reach the service. Check the endpoint in Settings.');
   return t(message);
@@ -79,7 +81,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
 
   const modelOptions = useMemo<Option<string>[]>(() => {
     if (backend === 'vllm')
-      return [{ value: 'auto', label: t('Auto'), description: t('The semantic router selects the model'), icon: <Sparkles size={15} /> }];
+      return [{ value: 'auto', label: 'vllm-sr/auto', description: t('The semantic router selects the model'), icon: <Sparkles size={15} /> }];
     const icons = (inputs: string[]) => (
       <span className="input-icons">
         <Type size={12} />
@@ -88,7 +90,9 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
       </span>
     );
     return [
-      { value: 'auto', label: t('Auto'), description: backend === 'typesafe' ? t('Jev picks the best model each turn') : t('Your router picks the best model each turn'), icon: <Sparkles size={15} /> },
+      backend === 'typesafe'
+        ? { value: 'auto', label: t('Jev routing'), description: t('jev-latest picks one of your models each turn'), icon: <Sparkles size={15} /> }
+        : { value: 'auto', label: t('Auto'), description: t('Your router picks the best model each turn'), icon: <Sparkles size={15} /> },
       ...settings.models.filter((m) => m.enabled !== false).map((m) => ({
         value: m.id, label: m.id, description: (m.description || m.model), icon: <Cpu size={15} />, extra: icons(m.inputs),
       })),
@@ -96,10 +100,15 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
   }, [backend, settings.models, t]);
   const model = modelOptions.some((o) => o.value === conv.model) ? conv.model! : 'auto';
 
+  const hasModels = settings.models.some((m) => m.enabled !== false);
   const missing =
-    backend === 'local'
-      ? !settings.models.length && t('Add at least one model to your local pool.')
-      : !settings.providers[backend].apiKey && t('Add your {name} API key to start chatting.', { name: backendLabel(backend, t) });
+    backend !== 'local' && !settings.providers[backend].apiKey
+      ? { text: t('Add your {name} API key to start chatting.', { name: backendLabel(backend, t) }), tab: 'backends' }
+      : backend === 'typesafe' && !hasModels
+        ? { text: t('TypeSafe Jev picks a model but does not write replies. Add chat models for it to route to.'), tab: 'models' }
+        : backend === 'local' && !hasModels
+          ? { text: t('Add at least one model to your local pool.'), tab: 'models' }
+          : null;
 
   async function run(prompt: string, sendFiles: PendingFile[], replaceLast: boolean) {
     const requestId = newId();
@@ -123,7 +132,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
       setTurns(await api.history(session));
       setPending(null);
     } catch (err) {
-      setPending((p) => p && { ...p, error: friendlyError((err as Error).message, t) });
+      setPending((p) => p && { ...p, error: friendlyError((err as Error).message, t, backend) });
     } finally {
       off();
       onChanged();
@@ -190,12 +199,12 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
             <div className="empty-mark">J</div>
             <h1>{t('How can I help today?')}</h1>
             <p className="empty-sub">
-              {backendLabel(backend, t)} · {model === 'auto' ? t('Auto') : model}
+              {backendLabel(backend, t)} · {modelOptions.find((o) => o.value === model)?.label ?? model}
             </p>
             {missing ? (
-              <button className="setup-callout" onClick={() => onOpenSettings(backend === 'local' ? 'models' : 'backends')}>
+              <button className="setup-callout" onClick={() => onOpenSettings(missing.tab)}>
                 <KeyRound size={16} />
-                <span>{missing}</span>
+                <span>{missing.text}</span>
                 <strong>{t('Open settings')}</strong>
               </button>
             ) : (
