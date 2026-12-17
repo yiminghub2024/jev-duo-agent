@@ -43,6 +43,8 @@ Get the installer for your system from [Releases](https://github.com/yiminghub20
 
 Unsigned builds show a warning on first launch. On macOS, right-click the app and choose **Open**.
 
+**Updates.** The app checks GitHub Releases at launch and every six hours, and you can check by hand in **Settings → About**. On Windows and Linux (AppImage or deb) the new version downloads in the background and installs when you restart. macOS only installs updates into a signed app, so unsigned macOS builds show the new version with a link to download it.
+
 ## Quick start
 
 1. Open **Settings → Backends**.

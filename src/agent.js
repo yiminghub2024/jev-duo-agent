@@ -60,10 +60,13 @@ async function request(service, path, body, extraHeaders = {}, signal) {
       ? AbortSignal.any([signal, AbortSignal.timeout(600000)])
       : AbortSignal.timeout(120000),
   });
-  if (!response.ok)
+  if (!response.ok) {
+    if (response.status === 404 && path === '/chat/completions')
+      throw new Error(service.model + ' has no /chat/completions endpoint at ' + service.baseUrl + '. Models in the pool must be OpenAI-compatible chat models.');
     throw new Error(
       service.model + ' returned HTTP ' + response.status + ' on ' + path,
     );
+  }
   return response;
 }
 

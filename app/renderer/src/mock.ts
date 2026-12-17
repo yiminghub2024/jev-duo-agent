@@ -108,6 +108,7 @@ export const mockBridge = {
       }
       case 'decide:run': return ok({ q1: { type: 'choice', choice: 'returns', confidence: 0.92 } });
       case 'backend:probe': return ok({ ok: true, status: 200, ms: 182 });
+      case 'update:get': case 'update:check': return ok({ status: 'latest', version: '1.0.1', canInstall: true, supported: true });
       case 'app:info': return ok({ version: '1.0.0', platform: 'web', dataDir: '~/.jev-duo' });
       default: return ok(undefined);
     }

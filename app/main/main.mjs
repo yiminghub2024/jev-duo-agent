@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Archive } from '../../src/archive.js';
 import { AgentService } from './service.mjs';
 import { SettingsStore } from './store.mjs';
+import { Updater } from './updater.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const devServer = process.env.JEV_DEV_SERVER;
@@ -67,6 +68,9 @@ app.whenReady().then(() => {
   const archive = new Archive(process.env.JEV_DATA_DIR || join(homedir(), '.jev-duo'));
   const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'), safeStorage);
   service = new AgentService({ archive, store });
+  const updater = new Updater((state) => {
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:status', state);
+  });
 
   handle('settings:get', () => service.settings());
   handle('settings:save', (_e, next) => {
@@ -110,11 +114,15 @@ app.whenReady().then(() => {
     platform: process.platform,
     dataDir: process.env.JEV_DATA_DIR || join(homedir(), '.jev-duo'),
   }));
+  handle('update:get', () => updater.get());
+  handle('update:check', () => updater.check());
+  handle('update:install', () => updater.install());
   handle('app:open', (_e, url) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
   });
 
   createWindow();
+  updater.start();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

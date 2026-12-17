@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, newId, platform, type Conversation, type Settings } from './api';
+import { api, newId, platform, type Conversation, type Settings, type UpdateState } from './api';
 import { I18n, translator } from './i18n';
 import { ChatView } from './components/ChatView';
 import { DecisionView } from './components/DecisionView';
@@ -24,6 +24,7 @@ export function App() {
   const [view, setView] = useState<'chat' | 'decide'>('chat');
   const [query, setQuery] = useState('');
   const [settingsTab, setSettingsTab] = useState<string | null>(null);
+  const [update, setUpdate] = useState<UpdateState | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const systemDark = useSystemDark();
 
@@ -33,6 +34,8 @@ export function App() {
 
   useEffect(() => {
     api.settings().then(setSettings);
+    api.update().then(setUpdate).catch(() => {});
+    return api.onUpdate(setUpdate);
   }, []);
   useEffect(() => {
     const timer = setTimeout(refresh, 120);
@@ -89,6 +92,7 @@ export function App() {
           }}
           onSettings={() => setSettingsTab('general')}
           searchRef={searchRef}
+          update={update}
         />
         {view === 'chat' ? (
           <ChatView
@@ -106,6 +110,7 @@ export function App() {
           <SettingsDialog
             settings={settings}
             initialTab={settingsTab}
+            update={update}
             onClose={() => setSettingsTab(null)}
             onSaved={(s) => { setSettings(s); setSettingsTab(null); }}
           />

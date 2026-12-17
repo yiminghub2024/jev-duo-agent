@@ -23,6 +23,10 @@ export function backendOptions(t: T): Option<Backend>[] {
 export function friendlyError(message: string, t: T, backend?: Backend) {
   if (backend === 'vllm' && /No configured model supports this input/.test(message))
     return t('System Duo reads text and images only. For video, switch to Local pool with a video model.');
+  if (/points to TypeSafe Jev/.test(message))
+    return t('A model in your pool points to TypeSafe Jev, which only answers typed questions and cannot write replies. Remove it from Settings > Model pool and add a chat model.');
+  if (/has no \/chat\/completions endpoint/.test(message))
+    return t('That model has no chat endpoint. Models in the pool must be OpenAI-compatible chat models.');
   if (/^Set [A-Z_]+ for /.test(message) || /HTTP 401/.test(message)) return t('Add a valid API key for this backend in Settings.');
   if (/fetch failed|ECONNREFUSED|ENOTFOUND/.test(message)) return t('Could not reach the service. Check the endpoint in Settings.');
   return t(message);

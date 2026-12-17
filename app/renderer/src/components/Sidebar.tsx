@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquarePlus, Pencil, Pin, PinOff, Scale, Search, Settings, Trash2 } from 'lucide-react';
-import type { Conversation } from '../api';
+import type { Conversation, UpdateState } from '../api';
+import { UpdateNotice } from './UpdateNotice';
 import { useT } from '../i18n';
 
 type Group = { label: string; items: Conversation[] };
@@ -39,6 +40,7 @@ interface Props {
   onDelete(session: string): void;
   onSettings(): void;
   searchRef: React.RefObject<HTMLInputElement | null>;
+  update: UpdateState | null;
 }
 
 export function Sidebar(props: Props) {
@@ -139,6 +141,7 @@ export function Sidebar(props: Props) {
       </nav>
 
       <div className="sidebar-bottom">
+        <UpdateNotice update={props.update} />
         <button className="nav-item" onClick={props.onSettings}>
           <Settings size={17} />
           <span>{t('Settings')}</span>

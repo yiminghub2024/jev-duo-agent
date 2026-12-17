@@ -31,6 +31,8 @@
 
 在 [Releases](https://github.com/yiminghub2024/jev-duo-agent/releases) 下载对应系统的安装包：macOS 12 及以上（Apple 芯片或 Intel）的 `.dmg`，Windows 10/11（x64 或 Arm）的 `.exe`，Linux 的 `.AppImage` 或 `.deb`。未签名的构建首次打开会有提示，在 macOS 上右键应用并选择“打开”即可。
 
+**在线更新。** 应用启动时和之后每 6 小时会检查 GitHub Releases，也可以在“设置 → 关于”里手动检查。Windows 和 Linux（AppImage 或 deb）会在后台下载新版本，重启即可完成更新。macOS 只能给已签名的应用自动安装更新，所以未签名的 macOS 版本会提示有新版本，并给出下载链接。
+
 ## 快速开始
 
 1. 打开 **设置 → 后端服务**。
