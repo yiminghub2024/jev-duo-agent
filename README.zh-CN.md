@@ -64,7 +64,7 @@ openclaw plugins install --link . && openclaw plugins enable jev-duo-agent
 
 ## 开发
 
-需要 Node.js 22.16 或以上版本。`npm run dev` 启动带热更新的桌面端，`npm run preview:web` 在浏览器中用示例数据预览界面，`npm test` 运行测试，`npm run dist` 生成当前系统的安装包。推送 `v*` 标签会自动构建三个平台的安装包并创建草稿 Release。
+需要 Node.js 22.16 或以上版本。`npm run dev` 启动带热更新的桌面端，`npm run preview:web` 在浏览器中用示例数据预览界面，`npm test` 运行测试，`npm run dist` 生成当前系统的安装包。推送 `v*` 标签会自动构建三个平台的安装包并上传到对应版本的 Release。
 
 ## 许可证
 

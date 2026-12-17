@@ -25,4 +25,4 @@ npm test
 
 ## Releases
 
-Bump `version` in `package.json`, then push a tag such as `v1.1.0`. The release workflow builds installers for macOS, Windows and Linux and attaches them to a draft release for review.
+Bump `version` in `package.json`, then push a tag such as `v1.1.0`. The release workflow builds installers for macOS, Windows and Linux and attaches them to the GitHub release for that version.
