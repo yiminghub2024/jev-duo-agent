@@ -1,0 +1,115 @@
+// In-browser stand-in for the Electron bridge, used by `npm run preview:web`
+// to work on the interface without any backend. Nothing here is shipped as data.
+import type { ChatEvent, Conversation, Settings, Turn } from './api';
+
+const now = Date.now();
+const hour = 3600_000;
+
+let settings: Settings = {
+  language: 'en',
+  theme: 'system',
+  backend: 'vllm',
+  stream: true,
+  showRouting: true,
+  sendOnEnter: true,
+  providers: {
+    vllm: { baseUrl: 'https://app.vllm-sr.ai/v1', apiKey: '••••••••' },
+    typesafe: { baseUrl: 'https://api.typesafe.ai/v1', apiKey: '' },
+    local: { baseUrl: 'http://127.0.0.1:8009/v1', model: 'kev-latest', protocol: 'systemone', apiKey: '' },
+  },
+  models: [
+    {
+      id: 'writer', baseUrl: 'http://127.0.0.1:8000/v1', model: 'qwen3-8b',
+      description: 'Writing, reasoning and general questions', inputs: ['text'],
+      textBudgetBytes: 16000, apiKey: '', enabled: true,
+    },
+    {
+      id: 'vision', baseUrl: 'http://127.0.0.1:8001/v1', model: 'qwen2.5-vl-7b',
+      description: 'Analyze current images or video', inputs: ['text', 'image', 'video'],
+      textBudgetBytes: 24000, apiKey: '', enabled: true,
+    },
+  ],
+  assistants: [
+    { id: 'default', name: 'General assistant', icon: '✦', prompt: '' },
+    { id: 'translator', name: 'Translator', icon: '文', prompt: 'Translate between English and Chinese.' },
+    { id: 'reviewer', name: 'Code reviewer', icon: '⌘', prompt: 'Review code for bugs and clarity.' },
+  ],
+};
+
+const conversations: Conversation[] = [
+  { session: 'c1', title: 'Quarterly sales chart summary', pinned: true, settings: { backend: 'vllm' }, created: now - 2 * hour, updated: now - 2 * hour },
+  { session: 'c2', title: 'Compare routing strategies', pinned: false, settings: { backend: 'vllm' }, created: now - 5 * hour, updated: now - 5 * hour },
+  { session: 'c3', title: 'Translate release notes', pinned: false, settings: { backend: 'typesafe' }, created: now - 30 * hour, updated: now - 30 * hour },
+  { session: 'c4', title: 'Local pool smoke test', pinned: false, settings: { backend: 'local' }, created: now - 6 * 24 * hour, updated: now - 6 * 24 * hour },
+];
+
+const histories: Record<string, Turn[]> = {
+  c1: [
+    {
+      seq: 1, prompt: 'Which month had the highest sales in this chart?', backend: 'vllm', model: 'qwen2.5-vl-72b',
+      attachments: [],
+      reply: '**March** had the highest sales, at about **$48k**, roughly 22% above February.\n\n| Month | Sales |\n| --- | --- |\n| January | $35k |\n| February | $39k |\n| March | $48k |',
+      routing: { decision: 'vision_analysis', trace: 'signals=modality:image,domain:business → decision=vision_analysis → model=qwen2.5-vl-72b' },
+    },
+    {
+      seq: 2, prompt: 'Turn that into one sentence for the weekly report.', backend: 'vllm', model: 'qwen3-32b',
+      attachments: [],
+      reply: 'Sales peaked in March at roughly $48k, up 22% month over month, driven by the spring campaign.\n\n```python\ngrowth = (48 - 39) / 39\nprint(f"{growth:.0%}")  # 23%\n```',
+      routing: { decision: 'general_writing', trace: 'signals=domain:business,complexity:low → decision=general_writing → model=qwen3-32b' },
+    },
+  ],
+};
+
+const listeners = new Set<(event: ChatEvent) => void>();
+const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
+
+export const mockBridge = {
+  platform: 'web',
+  pathForFile: () => '',
+  onChatEvent(listener: (event: ChatEvent) => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  async call(channel: string, ...args: any[]) {
+    switch (channel) {
+      case 'settings:get': return ok(settings);
+      case 'settings:save': settings = args[0]; return ok(settings);
+      case 'conversations:list': {
+        const q = (args[0] ?? '').toLowerCase();
+        return ok(conversations.filter((c) => c.title.toLowerCase().includes(q))
+          .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated));
+      }
+      case 'conversations:save': {
+        let c = conversations.find((x) => x.session === args[0]);
+        if (!c) { c = { session: args[0], title: '', pinned: false, settings: {}, created: Date.now(), updated: Date.now() }; conversations.push(c); }
+        Object.assign(c, Object.fromEntries(Object.entries(args[1]).filter(([, v]) => v !== undefined)));
+        return ok(c);
+      }
+      case 'conversations:remove': conversations.splice(conversations.findIndex((c) => c.session === args[0]), 1); return ok(undefined);
+      case 'conversations:history': return ok(histories[args[0]] ?? []);
+      case 'chat:send': {
+        const req = args[0];
+        const reply = 'This is a preview reply. In the desktop app, your request goes to the **' + req.backend + '** backend and streams back here.';
+        const model = req.backend === 'vllm' ? 'qwen3-32b' : 'writer';
+        listeners.forEach((l) => l({ requestId: req.requestId, type: 'route', route: 'auto', model }));
+        for (const word of reply.split(/(?<= )/)) {
+          await new Promise((r) => setTimeout(r, 40));
+          listeners.forEach((l) => l({ requestId: req.requestId, type: 'delta', text: word }));
+        }
+        const turns = (histories[req.session] ??= []);
+        if (req.replaceLast) turns.pop();
+        const turn: Turn = { seq: turns.length + 1, prompt: req.prompt, reply, backend: req.backend, model, attachments: [],
+          routing: { decision: 'general_chat', trace: 'signals=domain:general → decision=general_chat → model=' + model } };
+        turns.push(turn);
+        const c = conversations.find((x) => x.session === req.session);
+        if (c) { c.updated = Date.now(); if (!c.title) c.title = req.prompt.slice(0, 60); }
+        else conversations.push({ session: req.session, title: req.prompt.slice(0, 60), pinned: false, settings: {}, created: Date.now(), updated: Date.now() });
+        return ok({ route: 'auto', model, reply, seq: turn.seq, backend: req.backend, routing: turn.routing });
+      }
+      case 'decide:run': return ok({ q1: { type: 'choice', choice: 'returns', confidence: 0.92 } });
+      case 'backend:probe': return ok({ ok: true, status: 200, ms: 182 });
+      case 'app:info': return ok({ version: '1.0.0', platform: 'web', dataDir: '~/.jev-duo' });
+      default: return ok(undefined);
+    }
+  },
+};

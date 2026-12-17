@@ -1,0 +1,173 @@
+import { readFileSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
+import { ask, decide, mediaFromBytes, mimeFor, MEDIA_LIMIT } from '../../src/agent.js';
+import { fromProfile } from '../../src/config.js';
+
+/**
+ * Everything the desktop window can ask for. Kept free of Electron imports so
+ * it can be tested in plain Node against a local HTTP fixture.
+ */
+export class AgentService {
+  constructor({ archive, store }) {
+    this.archive = archive;
+    this.store = store;
+    this.running = new Map();
+  }
+
+  settings() {
+    return this.store.public();
+  }
+
+  saveSettings(next) {
+    return this.store.update(next);
+  }
+
+  conversations(query) {
+    return this.archive.conversations(query);
+  }
+
+  saveConversation(session, meta) {
+    return this.archive.saveConversation(session, meta);
+  }
+
+  removeConversation(session) {
+    this.archive.removeConversation(session);
+  }
+
+  history(session) {
+    return this.archive.history(session).map((turn) => ({
+      seq: turn.seq,
+      prompt: turn.prompt,
+      reply: turn.reply,
+      backend: turn.backend,
+      model: turn.model,
+      attachments: turn.attachments,
+      routing: turn.hasRouting ? { decision: turn.decision, trace: turn.trace } : undefined,
+    }));
+  }
+
+  /** A stored attachment as a data URL, for previews. */
+  attachment(digest, mime) {
+    const bytes = this.archive.blob(digest);
+    return bytes ? 'data:' + mime + ';base64,' + Buffer.from(bytes).toString('base64') : undefined;
+  }
+
+  /** Inspect local files before they are attached, so the composer can preview them. */
+  describeFiles(paths) {
+    return paths.map((path) => {
+      const mime = mimeFor(path);
+      return { path, name: basename(path), mime, kind: mime.split('/')[0], size: statSync(path).size };
+    });
+  }
+
+  #media(attachments = []) {
+    let total = 0;
+    return attachments.map((file) => {
+      let media;
+      if (file.path) media = mediaFromBytes(mimeFor(file.path), readFileSync(file.path));
+      else if (file.digest) {
+        const bytes = this.archive.blob(file.digest);
+        if (!bytes) throw new Error('The archived attachment is no longer available');
+        media = mediaFromBytes(file.mime, bytes);
+      } else media = mediaFromBytes(file.mime, file.data);
+      total += media.bytes.length;
+      if (total > MEDIA_LIMIT) throw new Error('Attachments exceed the 32 MiB client limit');
+      return media;
+    });
+  }
+
+  /**
+   * Send one chat turn. Progress is reported through emit(event):
+   *   { type: 'route', route, model } · { type: 'delta', text } · { type: 'done', ... }
+   */
+  async send(request, emit = () => {}) {
+    const settings = this.store.get();
+    const backend = request.backend || settings.backend;
+    const config = fromProfile(settings, backend);
+    const assistant = settings.assistants.find((a) => a.id === request.assistantId);
+    const controller = new AbortController();
+    this.running.set(request.requestId, controller);
+    try {
+      const media = this.#media(request.attachments);
+      const result = await ask(
+        config,
+        this.archive,
+        request.session,
+        request.prompt,
+        media,
+        request.model && request.model !== 'auto' ? request.model : undefined,
+        {
+          stream: settings.stream !== false,
+          showReason: settings.showRouting !== false,
+          system: assistant?.prompt,
+          signal: controller.signal,
+          replaceLast: request.replaceLast === true,
+          onRoute: (route, model) => emit({ type: 'route', route, model }),
+          onText: (text) => emit({ type: 'delta', text }),
+        },
+      );
+      return { ...result, backend };
+    } catch (err) {
+      if (controller.signal.aborted) throw new Error('Stopped. This turn was not saved.');
+      throw err;
+    } finally {
+      this.running.delete(request.requestId);
+    }
+  }
+
+  abort(requestId) {
+    this.running.get(requestId)?.abort();
+  }
+
+  /** Typed decision (choice, score, yes/no …) through the backend's System One service. */
+  async decide({ backend, state, questions, attachments, session }) {
+    const settings = this.store.get();
+    const config = fromProfile(settings, backend || settings.backend, false);
+    if (!config.decision) throw new Error('Configure a local router to choose between models automatically');
+    const media = this.#media(attachments);
+    const answers = await decide(config.decision, state, questions, media, config.backend);
+    if (session) {
+      const seq = (this.archive.history(session).at(-1)?.seq ?? 0) + 1;
+      this.archive.append({
+        session,
+        seq,
+        prompt: JSON.stringify({ state, questions }),
+        reply: JSON.stringify(answers, null, 2),
+        backend: config.backend,
+        model: config.decision.model,
+        media,
+      });
+    }
+    return answers;
+  }
+
+  /** Check that an endpoint answers GET /models with the stored key. */
+  async probe(backend) {
+    const settings = this.store.get();
+    const config = fromProfile(settings, backend, false);
+    const target = backend === 'local'
+      ? config.decision ?? Object.values(config.models)[0]
+      : config.decision;
+    if (!target) throw new Error('Add a router or a model first');
+    const key = target.apiKey || (target.keyEnv && process.env[target.keyEnv]);
+    const started = Date.now();
+    const response = await fetch(target.baseUrl.replace(/\/+$/, '') + '/models', {
+      headers: key ? { authorization: 'Bearer ' + key } : {},
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    return { ok: response.ok, status: response.status, ms: Date.now() - started };
+  }
+
+  exportMarkdown(session) {
+    const meta = this.archive.conversation(session);
+    const lines = ['# ' + (meta?.title || session), ''];
+    for (const turn of this.archive.history(session)) {
+      lines.push('**You**', '', turn.prompt, '');
+      if (turn.attachments.length)
+        lines.push('_Attachments: ' + turn.attachments.map((a) => a.kind).join(', ') + '_', '');
+      lines.push('**' + turn.model + '** · ' + turn.backend, '', turn.reply, '', '---', '');
+    }
+    return lines.join('\n');
+  }
+}
