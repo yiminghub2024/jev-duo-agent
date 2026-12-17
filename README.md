@@ -108,7 +108,7 @@ app/renderer/   React interface
 test/           node:test suites and the OpenAI/System One fixture server
 ```
 
-Pushing a `v*` tag builds macOS, Windows and Linux installers and attaches them to a draft release.
+Pushing a `v*` tag builds macOS, Windows and Linux installers and attaches them to the GitHub release for that version. If the release already exists (for example, created in the GitHub UI), the files are added to it.
 
 ## Relationship to vLLM Semantic Router
 
