@@ -22,6 +22,7 @@ English · [简体中文](README.zh-CN.md)
 - **Capability-aware model pool.** Each model declares the inputs it reads (text, image, video) and a text budget. A turn only goes to models that can read its attachments, and the router or Jev picks among them.
 - **Multimodal history that stays light.** Earlier images and videos are replaced by a short note in later requests, so a text model can answer a follow-up about a chart.
 - **Everything you expect from a chat client.** Streaming with stop, regenerate, edit-and-resend, Markdown with tables and highlighted code, drag-and-drop or paste attachments, chat search, pin, rename, export to Markdown, and keyboard shortcuts.
+- **Tools over MCP.** Connect any [Model Context Protocol](https://modelcontextprotocol.io) server, local (stdio) or remote (Streamable HTTP), and models can call its tools: search, files, databases, your own APIs. Each call shows its arguments and result, and asks for your approval first unless you trust the server.
 - **Assistants.** Named system prompts you pick per chat.
 - **Typed decisions.** Ask System One a choice or yes/no question and get a structured answer.
 - **Private by default.** Conversations live in a local SQLite archive (`~/.jev-duo`). API keys are encrypted with the OS keychain and never reach the web view.
@@ -63,12 +64,33 @@ For **TypeSafe** or **Local**, add your models in **Settings → Model pool**: a
 
 All calls use public APIs only: Chat Completions (streaming over SSE) and System One.
 
+## Tools (MCP)
+
+Open **Settings → Tools (MCP)** and add a server, or paste the `mcpServers` JSON that most MCP server READMEs give:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] },
+    "docs": { "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer …" } }
+  }
+}
+```
+
+<img src="docs/images/tools-approval.png" alt="A tool call waiting for approval" width="720">
+
+- Tools are offered to System Duo (the semantic router passes them to the model it selects) and to pool models with **Tool calling** turned on.
+- Environment values and headers are encrypted with the OS keychain like API keys.
+- A server that fails to start is reported above the answer and skipped; the chat still works.
+- Servers start when first needed and stop when the app quits.
+
 ## How a turn is built
 
 1. Models that can't read this turn's attachments, or whose text budget is too small, are filtered out.
 2. With more than one candidate, the decision service picks one from the allowed aliases. It sees only this turn's text, attachment kinds and a short excerpt of the last two turns.
 3. Complete question-and-answer pairs are added from newest to oldest until the model's text budget is reached. Earlier attachments become `[Earlier attachments: image]`.
-4. Only a complete answer is committed, in one SQLite transaction, with the backend, served model and routing headers. Media is deduplicated by SHA-256. A stopped or failed request leaves nothing behind.
+4. If MCP servers are on and the chosen model supports tool calling, their tools are offered as functions. The model may call tools for up to 8 rounds; each call waits for your approval unless the server is trusted, and its result (text only, capped at 16 KB) goes back to the model. When tools are on, the router only chooses among pool models marked for tool calling, if any can take the turn. Later turns get a short `[Tools used: …]` note instead of the raw results.
+5. Only a complete answer is committed, in one SQLite transaction, with the backend, served model and routing headers. Media is deduplicated by SHA-256. A stopped or failed request leaves nothing behind.
 
 ## Command line and OpenClaw
 

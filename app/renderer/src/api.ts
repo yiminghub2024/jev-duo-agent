@@ -9,8 +9,36 @@ export interface ModelEntry {
   description: string;
   inputs: Kind[];
   textBudgetBytes: number;
+  /** The model supports OpenAI function calling, so it can use MCP tools. */
+  tools?: boolean;
   apiKey: string;
   enabled?: boolean;
+}
+
+/** An MCP server whose tools the model may call. Env and header values are secrets. */
+export interface McpServer {
+  id: string;
+  previousId?: string;
+  name: string;
+  transport: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  enabled?: boolean;
+  /** Ask before each call. On unless turned off. */
+  confirm?: boolean;
+}
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  tool: string;
+  server: string;
+  arguments: unknown;
+  status: 'approval' | 'running' | 'done' | 'error' | 'denied';
+  result: string;
 }
 
 export interface Assistant {
@@ -33,6 +61,8 @@ export interface Settings {
     local: { baseUrl: string; model: string; protocol: 'systemone' | 'chat'; apiKey: string };
   };
   models: ModelEntry[];
+  toolsEnabled: boolean;
+  mcpServers: McpServer[];
   assistants: Assistant[];
 }
 
@@ -65,6 +95,7 @@ export interface Turn {
   model: string;
   attachments: AttachmentRef[];
   routing?: { decision: string | null; trace: string | null };
+  tools?: ToolCall[];
 }
 
 /** A file waiting in the composer. */
@@ -91,7 +122,9 @@ export interface SendResult {
 
 export type ChatEvent =
   | { requestId: string; type: 'route'; route: string; model: string }
-  | { requestId: string; type: 'delta'; text: string };
+  | { requestId: string; type: 'delta'; text: string }
+  | { requestId: string; type: 'tool'; call: ToolCall }
+  | { requestId: string; type: 'notice'; text: string };
 
 type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -153,6 +186,8 @@ export const api = {
     replaceLast?: boolean;
   }) => call<SendResult>('chat:send', request),
   abort: (requestId: string) => call<void>('chat:abort', requestId),
+  approve: (requestId: string, callId: string, allow: boolean) => call<void>('chat:approve', requestId, callId, allow),
+  testMcp: (id: string) => call<{ name: string; description: string }[]>('mcp:test', id),
   decide: (request: {
     backend: Backend;
     state: string;

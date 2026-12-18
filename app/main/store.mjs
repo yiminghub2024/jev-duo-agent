@@ -15,6 +15,10 @@ export const defaults = () => ({
     local: { baseUrl: '', model: '', protocol: 'systemone', apiKey: '' },
   },
   models: [],
+  // MCP servers whose tools the model may call. Each entry:
+  // { id, name, transport: 'stdio' | 'http', command, args, env, url, headers, enabled, confirm }
+  toolsEnabled: true,
+  mcpServers: [],
   assistants: [
     {
       id: 'default',
@@ -25,6 +29,9 @@ export const defaults = () => ({
   ],
 });
 
+const mapValues = (object, fn) =>
+  Object.fromEntries(Object.entries(object ?? {}).map(([k, v]) => [k, fn(v)]));
+
 const merge = (base, saved) => ({
   ...base,
   ...saved,
@@ -32,6 +39,7 @@ const merge = (base, saved) => ({
     Object.entries(base.providers).map(([k, v]) => [k, { ...v, ...saved?.providers?.[k] }]),
   ),
   models: Array.isArray(saved?.models) ? saved.models : base.models,
+  mcpServers: Array.isArray(saved?.mcpServers) ? saved.mcpServers : base.mcpServers,
   assistants: Array.isArray(saved?.assistants) && saved.assistants.length
     ? saved.assistants
     : base.assistants,
@@ -78,6 +86,12 @@ export class SettingsStore {
         Object.entries(value.providers ?? {}).map(([k, p]) => [k, { ...p, apiKey: fn(p.apiKey) }]),
       ),
       models: (value.models ?? []).map((m) => ({ ...m, apiKey: fn(m.apiKey) })),
+      // Environment values and HTTP headers of MCP servers often hold tokens.
+      mcpServers: (value.mcpServers ?? []).map((s) => ({
+        ...s,
+        env: mapValues(s.env, fn),
+        headers: mapValues(s.headers, fn),
+      })),
     };
   }
 
@@ -112,7 +126,14 @@ export class SettingsStore {
       apiKey: keep(m.apiKey, this.value.models.find((o) => o.id === (m.previousId ?? m.id))?.apiKey),
       previousId: undefined,
     }));
-    this.value = merge(defaults(), { ...this.value, ...next, providers, models });
+    const mcpServers = (next.mcpServers ?? this.value.mcpServers).map((server) => {
+      const old = this.value.mcpServers.find((o) => o.id === (server.previousId ?? server.id));
+      const keepAll = (field) => Object.fromEntries(
+        Object.entries(server[field] ?? {}).map(([k, v]) => [k, keep(v, old?.[field]?.[k])]),
+      );
+      return { ...server, env: keepAll('env'), headers: keepAll('headers'), previousId: undefined };
+    });
+    this.value = merge(defaults(), { ...this.value, ...next, providers, models, mcpServers });
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = this.file + '.tmp';
     writeFileSync(tmp, JSON.stringify(this.#mapKeys(this.value, (k) => this.#seal(k)), null, 2), {

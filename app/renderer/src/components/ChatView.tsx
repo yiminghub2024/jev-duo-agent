@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, Cpu, Download, ImageIcon, KeyRound, Server, Sparkles, Type, Video } from 'lucide-react';
+import { Cloud, Cpu, Download, ImageIcon, KeyRound, Server, Sparkles, Type, Video, Wrench } from 'lucide-react';
 import {
-  api, newId, type Backend, type Conversation, type ConversationSettings, type PendingFile, type Settings, type Turn,
+  api, newId, type Backend, type Conversation, type ConversationSettings, type PendingFile, type Settings, type ToolCall, type Turn,
 } from '../api';
 import { useT, type T } from '../i18n';
 import { Composer, filesFromBrowser } from './Composer';
@@ -39,6 +39,8 @@ interface Pending {
   reply: string;
   model?: string;
   error?: string;
+  tools: ToolCall[];
+  notices: string[];
   replaceLast: boolean;
 }
 
@@ -73,7 +75,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
   useEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [turns, pending?.reply, pending?.error, pending?.model]);
+  }, [turns, pending?.reply, pending?.error, pending?.model, pending?.tools]);
 
   async function updateConv(next: ConversationSettings) {
     const merged = { ...conv, ...next };
@@ -117,10 +119,21 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
   async function run(prompt: string, sendFiles: PendingFile[], replaceLast: boolean) {
     const requestId = newId();
     stick.current = true;
-    setPending({ requestId, prompt, files: sendFiles, reply: '', replaceLast });
+    setPending({ requestId, prompt, files: sendFiles, reply: '', tools: [], notices: [], replaceLast });
     const off = api.onChatEvent((e) => {
       if (e.requestId !== requestId) return;
-      setPending((p) => p && (e.type === 'route' ? { ...p, model: e.model } : { ...p, reply: p.reply + e.text }));
+      setPending((p) => {
+        if (!p) return p;
+        switch (e.type) {
+          case 'route': return { ...p, model: e.model };
+          case 'delta': return { ...p, reply: p.reply + e.text };
+          case 'notice': return { ...p, notices: [...p.notices, e.text] };
+          case 'tool': {
+            const known = p.tools.some((c) => c.id === e.call.id);
+            return { ...p, tools: known ? p.tools.map((c) => (c.id === e.call.id ? e.call : c)) : [...p.tools, e.call] };
+          }
+        }
+      });
     });
     try {
       if (!conversation) {
@@ -235,6 +248,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
                     model={turn.model}
                     backendLabel={backendLabel(turn.backend, t)}
                     routing={turn.routing}
+                    tools={turn.tools}
                     onRegenerate={isLast ? () => run(turn.prompt, lastFiles(turn), true) : undefined}
                   />
                 </div>
@@ -249,6 +263,12 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
                   waiting={!pending.error && !pending.reply}
                   streaming={!pending.error && !!pending.reply}
                   error={pending.error}
+                  tools={pending.tools}
+                  notices={pending.notices}
+                  onApprove={(callId, allow) => {
+                    setPending((p) => p && { ...p, tools: p.tools.map((c) => (c.id === callId ? { ...c, status: allow ? 'running' : 'denied' } : c)) });
+                    api.approve(pending.requestId, callId, allow);
+                  }}
                   onRetry={() => run(pending.prompt, pending.files, pending.replaceLast)}
                 />
               </div>
@@ -269,8 +289,18 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
           sendOnEnter={settings.sendOnEnter}
           placeholder={t('Message {name}…', { name: assistant?.name ? t(assistant.name) : 'Jev Duo' })}
           focusKey={session}
-          footer={
-            settings.assistants.length > 1 && (
+          footer={<>
+            {settings.toolsEnabled && settings.mcpServers.some((s) => s.enabled !== false) && (
+              <button
+                className="tools-pill"
+                title={t('Tools from: {names}', { names: settings.mcpServers.filter((s) => s.enabled !== false).map((s) => s.name).join(', ') })}
+                onClick={() => onOpenSettings('tools')}
+              >
+                <Wrench size={14} />
+                <span>{t('{n} MCP', { n: settings.mcpServers.filter((s) => s.enabled !== false).length })}</span>
+              </button>
+            )}
+            {settings.assistants.length > 1 && (
               <Dropdown
                 compact
                 up
@@ -282,8 +312,8 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
                   icon: <span className="assistant-icon">{a.icon || '✦'}</span>,
                 }))}
               />
-            )
-          }
+            )}
+          </>}
         />
         <p className="composer-hint">{t('Earlier images and videos are never resent. Attach them again to look closer.')}</p>
       </div>
