@@ -18,12 +18,13 @@ export const sampleReply = [
   '```',
 ].join('\n');
 
-export async function startFixture({ reply = sampleReply, delay = 0 } = {}) {
+export async function startFixture({ reply: baseReply = sampleReply, delay = 0, toolArgs = { a: 2, b: 3 } } = {}) {
   const calls = [];
   const server = createServer(async (req, res) => {
     let data = '';
     for await (const chunk of req) data += chunk;
     const body = data ? JSON.parse(data) : {};
+    let reply = baseReply;
     calls.push({ path: req.url, method: req.method, body, headers: req.headers });
     if (req.url.endsWith('/models')) {
       res.setHeader('content-type', 'application/json');
@@ -39,6 +40,12 @@ export async function startFixture({ reply = sampleReply, delay = 0 } = {}) {
       return res.end(JSON.stringify({ answers }));
     }
     const served = body.model === 'vllm-sr/auto' ? 'qwen3-32b' : body.model;
+    // With tools offered, ask for the first one, then answer with its result.
+    const toolResult = body.messages?.findLast((m) => m.role === 'tool');
+    let toolCalls;
+    if (body.tools?.length && !toolResult && body.tool_choice !== 'none')
+      toolCalls = [{ id: 'call_1', type: 'function', function: { name: body.tools[0].function.name, arguments: JSON.stringify(toolArgs) } }];
+    if (toolResult) reply = 'Tool said: ' + toolResult.content;
     res.setHeader('x-vsr-selected-model', served);
     if (req.headers['x-vsr-debug']) {
       res.setHeader('x-vsr-selected-decision', 'business_analysis');
@@ -46,7 +53,17 @@ export async function startFixture({ reply = sampleReply, delay = 0 } = {}) {
     }
     if (!body.stream) {
       res.setHeader('content-type', 'application/json');
-      return res.end(JSON.stringify({ model: served, choices: [{ message: { content: reply } }] }));
+      return res.end(JSON.stringify({ model: served, choices: [{ message: toolCalls
+        ? { content: null, tool_calls: toolCalls }
+        : { content: reply } }] }));
+    }
+    if (toolCalls) {
+      res.setHeader('content-type', 'text/event-stream');
+      const [call] = toolCalls;
+      const args = call.function.arguments;
+      res.write('data: ' + JSON.stringify({ model: served, choices: [{ delta: { tool_calls: [{ index: 0, id: call.id, type: 'function', function: { name: call.function.name, arguments: args.slice(0, 5) } }] } }] }) + '\n\n');
+      res.write('data: ' + JSON.stringify({ model: served, choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: args.slice(5) } }] } }] }) + '\n\n');
+      return res.end('data: [DONE]\n\n');
     }
     res.setHeader('content-type', 'text/event-stream');
     for (const piece of reply.match(/[\s\S]{1,12}/g)) {

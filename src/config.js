@@ -17,6 +17,8 @@ const duoModels = {
     description: 'System Two routed chat',
     inputs: ['text', 'image'],
     textBudgetBytes: 64000,
+    // The router forwards `tools` to the model it selects.
+    tools: true,
   },
 };
 
@@ -83,6 +85,8 @@ export function validateConfig({ backend, decision, models }, needsModels = true
       model.textBudgetBytes < 512
     )
       throw new Error(id + ' requires textBudgetBytes >= 512');
+    if (model.tools !== undefined && typeof model.tools !== 'boolean')
+      throw new Error(id + ' tools must be true or false');
   }
   return { backend, decision, models };
 }
@@ -102,7 +106,7 @@ export const BACKENDS = ['vllm', 'typesafe', 'local'];
  * profile.providers.vllm     { baseUrl?, apiKey? }   hosted or self-hosted semantic router
  * profile.providers.typesafe { baseUrl?, apiKey? }
  * profile.providers.local    { baseUrl, model, protocol, apiKey? }
- * profile.models             [{ id, baseUrl, model, description, inputs, textBudgetBytes, apiKey?, enabled? }]
+ * profile.models             [{ id, baseUrl, model, description, inputs, textBudgetBytes, tools?, apiKey?, enabled? }]
  */
 export function fromProfile(profile, backend, needsModels = true) {
   if (!BACKENDS.includes(backend)) throw new Error('Choose vllm, typesafe or local');

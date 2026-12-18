@@ -29,6 +29,10 @@ export class Archive {
         session TEXT NOT NULL, seq INTEGER NOT NULL, decision TEXT, trace TEXT,
         PRIMARY KEY(session, seq)
       );
+      CREATE TABLE IF NOT EXISTS tool_calls (
+        session TEXT NOT NULL, seq INTEGER NOT NULL, calls TEXT NOT NULL,
+        PRIMARY KEY(session, seq)
+      );
       CREATE TABLE IF NOT EXISTS conversations (
         session TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',
         pinned INTEGER NOT NULL DEFAULT 0, settings TEXT NOT NULL DEFAULT '{}',
@@ -92,7 +96,7 @@ export class Archive {
   removeConversation(session) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      for (const table of ['turns', 'routing', 'conversations'])
+      for (const table of ['turns', 'routing', 'tool_calls', 'conversations'])
         this.db.prepare(`DELETE FROM ${table} WHERE session=?`).run(session);
       // Attachments are deduplicated, so only drop bytes no turn references.
       this.db.exec(`DELETE FROM blobs WHERE digest NOT IN (
@@ -112,19 +116,24 @@ export class Archive {
     return this.db
       .prepare(
         `SELECT seq,prompt,reply,backend,model,attachments,routing.decision,routing.trace,
-          routing.seq IS NOT NULL AS hasRouting FROM turns LEFT JOIN routing USING(session,seq)
+          routing.seq IS NOT NULL AS hasRouting, tool_calls.calls AS tools
+        FROM turns LEFT JOIN routing USING(session,seq) LEFT JOIN tool_calls USING(session,seq)
       WHERE session=? ORDER BY seq DESC LIMIT 64`,
       )
       .all(session)
       .reverse()
-      .map((row) => ({ ...row, attachments: JSON.parse(row.attachments) }));
+      .map((row) => ({
+        ...row,
+        attachments: JSON.parse(row.attachments),
+        tools: row.tools ? JSON.parse(row.tools) : [],
+      }));
   }
 
   /**
    * Commit one turn. With `replace`, the latest turn is swapped for this one
    * (regenerate or edit) inside the same transaction.
    */
-  append({ session, seq, prompt, reply, backend, model, media, routing, replace = false }) {
+  append({ session, seq, prompt, reply, backend, model, media, routing, tools = [], replace = false }) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const latest = this.db
@@ -138,6 +147,7 @@ export class Archive {
       if (replace) {
         this.db.prepare('DELETE FROM turns WHERE session=? AND seq=?').run(session, seq);
         this.db.prepare('DELETE FROM routing WHERE session=? AND seq=?').run(session, seq);
+        this.db.prepare('DELETE FROM tool_calls WHERE session=? AND seq=?').run(session, seq);
       }
       const insert = this.db.prepare(
         'INSERT OR IGNORE INTO blobs VALUES (?,?)',
@@ -153,6 +163,8 @@ export class Archive {
         .run(session, seq, prompt, reply, backend, model, JSON.stringify(refs));
       if (routing) this.db.prepare('INSERT INTO routing VALUES (?,?,?,?)')
         .run(session, seq, routing.decision, routing.trace);
+      if (tools.length) this.db.prepare('INSERT INTO tool_calls VALUES (?,?,?)')
+        .run(session, seq, JSON.stringify(tools));
       const now = Date.now();
       this.db.prepare(`INSERT INTO conversations(session,title,created,updated) VALUES (?,?,?,?)
         ON CONFLICT(session) DO UPDATE SET updated=excluded.updated,

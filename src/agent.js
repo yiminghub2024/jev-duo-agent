@@ -88,6 +88,13 @@ function previousPrompt(turn) {
     (kinds.length ? '\n[Earlier attachments: ' + kinds.join(', ') + ']' : '')
   );
 }
+function previousReply(turn) {
+  const tools = [...new Set((turn.tools ?? []).map((c) => c.tool || c.name))];
+  return (
+    plain(turn.reply) +
+    (tools.length ? '\n[Tools used: ' + tools.join(', ') + ']' : '')
+  );
+}
 const size = (msg) => Buffer.byteLength(JSON.stringify(msg));
 
 export function messagesFor(model, history, prompt, media, system) {
@@ -103,7 +110,7 @@ export function messagesFor(model, history, prompt, media, system) {
   const messages = [current];
   for (const turn of [...history].reverse()) {
     const user = { role: 'user', content: previousPrompt(turn) };
-    const assistant = { role: 'assistant', content: plain(turn.reply) };
+    const assistant = { role: 'assistant', content: previousReply(turn) };
     left -= size(user) + size(assistant) + 2;
     if (left < 0) break;
     messages.unshift(user, assistant);
@@ -173,8 +180,8 @@ export async function decide(service, state, questions, media = [], backend, sig
   return result.answers;
 }
 
-async function select(config, history, prompt, media, override, signal) {
-  const pool = Object.entries(config.models).filter(
+async function select(config, history, prompt, media, override, signal, wantTools = false) {
+  let pool = Object.entries(config.models).filter(
     ([, m]) =>
       media.every((f) => m.inputs.includes(f.kind)) &&
       m.textBudgetBytes >= size({ role: 'user', content: prompt }),
@@ -187,6 +194,10 @@ async function select(config, history, prompt, media, override, signal) {
       throw new Error('Unknown or incompatible model: ' + override);
     return override;
   }
+  // With tools on, route only among models that declare function calling,
+  // as long as at least one of them can take this turn.
+  if (wantTools && pool.some(([, m]) => m.tools === true))
+    pool = pool.filter(([, m]) => m.tools === true);
   // The managed pool routes internally; a singleton has no Choice to ask.
   if (pool.length === 1) return pool[0][0];
   const state = JSON.stringify({
@@ -237,6 +248,18 @@ async function select(config, history, prompt, media, override, signal) {
   return id;
 }
 
+/** How many tool rounds one turn may take before the model must answer. */
+export const MAX_TOOL_ROUNDS = 8;
+
+function parseArguments(text) {
+  if (!text?.trim()) return {};
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {}
+  return undefined;
+}
+
 /**
  * Answer one turn. Options:
  * - stream / onText: stream deltas from Chat Completions SSE
@@ -245,6 +268,10 @@ async function select(config, history, prompt, media, override, signal) {
  * - signal: AbortSignal that cancels routing and generation
  * - onRoute(id, model): called once the generation model is chosen
  * - replaceLast: regenerate (or edit) the latest turn instead of appending
+ * - tools: [{ name, description, parameters, ... }] functions the model may call
+ * - callTool(tool, args, call): runs one call and resolves with
+ *   { text, isError?, status? } where status is 'done', 'error' or 'denied'
+ * - onToolCall(call): called when a call starts and again when it ends
  */
 export async function ask(
   config,
@@ -267,31 +294,100 @@ export async function ask(
     history = history.slice(0, -1);
   }
   const { signal } = options;
-  const id = await select(config, history, prompt, media, override, signal);
+  const offered = options.callTool && options.tools?.length ? options.tools : [];
+  const id = await select(config, history, prompt, media, override, signal, offered.length > 0);
   const model = config.models[id];
   options.onRoute?.(id, model.model);
   const messages = messagesFor(model, history, prompt, media, options.system);
+  const tools = model.tools === true ? offered : [];
+  const byName = new Map(tools.map((t) => [t.name, t]));
   const debug = config.backend === 'vllm' && options.showReason === true;
-  const body = { model: model.model, messages };
-  if (options.stream) body.stream = true;
-  const response = await request(model, '/chat/completions', body,
-    debug ? { 'X-Vsr-Debug': 'true' } : {}, signal);
+  const replies = [];
+  const calls = [];
+  let routing;
+  let poolModel;
   let completion;
-  if (options.stream) {
-    completion = await readCompletion(response, options.onText);
-  } else {
-    const result = await response.json();
-    completion = { reply: result.choices?.[0]?.message?.content, model: result.model };
+  for (let round = 0; ; round++) {
+    const body = { model: model.model, messages };
+    if (tools.length) {
+      body.tools = tools.map((t) => ({
+        type: 'function',
+        function: { name: t.name, description: (t.description || t.tool || t.name).slice(0, 1024), parameters: t.parameters },
+      }));
+      // Out of rounds: the model has to answer with what it has.
+      if (round >= MAX_TOOL_ROUNDS) body.tool_choice = 'none';
+    }
+    if (options.stream) body.stream = true;
+    const response = await request(model, '/chat/completions', body,
+      debug ? { 'X-Vsr-Debug': 'true' } : {}, signal);
+    if (options.stream) {
+      completion = await readCompletion(response, options.onText);
+    } else {
+      const result = await response.json();
+      const message = result.choices?.[0]?.message;
+      completion = { reply: message?.content ?? '', model: result.model, toolCalls: message?.tool_calls ?? [] };
+    }
+    // The first response carries the router's decision for the user's prompt.
+    if (round === 0) {
+      poolModel = config.backend === 'vllm' && response.headers.get('x-vsr-selected-model');
+      if (debug) routing = {
+        decision: response.headers.get('x-vsr-selected-decision'),
+        trace: response.headers.get('x-vsr-trace'),
+      };
+    }
+    if (typeof completion.reply === 'string' && completion.reply.trim()) replies.push(completion.reply.trim());
+    const requested = tools.length && round < MAX_TOOL_ROUNDS ? completion.toolCalls ?? [] : [];
+    if (!requested.length) break;
+    messages.push({
+      role: 'assistant',
+      content: completion.reply || null,
+      tool_calls: requested.map((c, i) => ({ ...c, id: c.id || 'call_' + round + '_' + i, type: 'function' })),
+    });
+    for (const [i, raw] of requested.entries()) {
+      signal?.throwIfAborted();
+      const callId = raw.id || 'call_' + round + '_' + i;
+      const tool = byName.get(raw.function?.name);
+      const args = parseArguments(raw.function?.arguments);
+      const call = {
+        id: callId,
+        name: raw.function?.name ?? '',
+        tool: tool?.tool ?? raw.function?.name ?? '',
+        server: tool?.server ?? '',
+        arguments: args ?? raw.function?.arguments ?? '',
+        status: 'running',
+        result: '',
+      };
+      calls.push(call);
+      let text;
+      if (!tool) {
+        call.status = 'error';
+        text = 'Unknown tool: ' + call.name;
+      } else if (!args) {
+        call.status = 'error';
+        text = 'The arguments were not a JSON object. Call the tool again with valid JSON.';
+      } else {
+        options.onToolCall?.({ ...call });
+        try {
+          const out = await options.callTool(tool, args, call);
+          call.status = out.status ?? (out.isError ? 'error' : 'done');
+          text = out.text;
+        } catch (err) {
+          if (signal?.aborted) throw err;
+          call.status = 'error';
+          text = 'Tool failed: ' + (err?.message || String(err));
+        }
+      }
+      call.result = text;
+      options.onToolCall?.({ ...call });
+      messages.push({ role: 'tool', tool_call_id: callId, content: text });
+    }
+    // Keep each intermediate remark apart from the next round's text.
+    if (completion.reply?.trim()) options.onText?.('\n\n');
   }
-  const { reply } = completion;
-  if (typeof reply !== 'string' || !reply.trim())
+  const reply = replies.join('\n\n');
+  if (!reply.trim())
     throw new Error('Generation service returned no text');
-  const poolModel = config.backend === 'vllm' && response.headers.get('x-vsr-selected-model');
   const served = poolModel || (typeof completion.model === 'string' ? completion.model : model.model);
-  const routing = debug ? {
-    decision: response.headers.get('x-vsr-selected-decision'),
-    trace: response.headers.get('x-vsr-trace'),
-  } : undefined;
   archive.append({
     session,
     seq,
@@ -301,7 +397,8 @@ export async function ask(
     model: served,
     routing,
     media,
+    tools: calls,
     replace: options.replaceLast === true,
   });
-  return { route: id, model: served, reply, seq, routing };
+  return { route: id, model: served, reply, seq, routing, tools: calls };
 }

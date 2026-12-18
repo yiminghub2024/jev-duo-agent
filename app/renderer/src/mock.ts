@@ -21,13 +21,18 @@ let settings: Settings = {
     {
       id: 'writer', baseUrl: 'http://127.0.0.1:8000/v1', model: 'qwen3-8b',
       description: 'Writing, reasoning and general questions', inputs: ['text'],
-      textBudgetBytes: 16000, apiKey: '', enabled: true,
+      textBudgetBytes: 16000, apiKey: '', enabled: true, tools: true,
     },
     {
       id: 'vision', baseUrl: 'http://127.0.0.1:8001/v1', model: 'qwen2.5-vl-7b',
       description: 'Analyze current images or video', inputs: ['text', 'image', 'video'],
       textBudgetBytes: 24000, apiKey: '', enabled: true,
     },
+  ],
+  toolsEnabled: true,
+  mcpServers: [
+    { id: 'filesystem', name: 'Filesystem', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '~/Documents'], env: {}, enabled: true, confirm: true },
+    { id: 'docs', name: 'Docs search', transport: 'http', url: 'https://mcp.example.com/mcp', headers: { Authorization: '••••••••' }, enabled: true, confirm: false },
   ],
   assistants: [
     { id: 'default', name: 'General assistant', icon: '✦', prompt: '' },
@@ -60,7 +65,20 @@ const histories: Record<string, Turn[]> = {
   ],
 };
 
+histories.c2 = [
+  {
+    seq: 1, prompt: 'What does our routing doc say about multimodal history?', backend: 'local', model: 'qwen3-8b',
+    attachments: [],
+    tools: [
+      { id: 't1', name: 'filesystem__search_files', tool: 'search_files', server: 'Filesystem', arguments: { path: '~/Documents', pattern: 'routing' }, status: 'done', result: '~/Documents/semantic-router-integration.md' },
+      { id: 't2', name: 'filesystem__read_text_file', tool: 'read_text_file', server: 'Filesystem', arguments: { path: '~/Documents/semantic-router-integration.md' }, status: 'done', result: '## Multimodal history\nMedia is only sent on the turn where it was attached…' },
+    ],
+    reply: 'Your doc says media is **only sent on the turn where it was attached**. Later turns carry plain-text history with a short `[Earlier attachments: image]` note, so the router sees each turn\'s real modality.',
+  },
+];
+
 const listeners = new Set<(event: ChatEvent) => void>();
+let approve = () => {};
 const ok = <T,>(value: T) => Promise.resolve({ ok: true as const, value });
 
 export const mockBridge = {
@@ -92,6 +110,12 @@ export const mockBridge = {
         const reply = 'This is a preview reply. In the desktop app, your request goes to the **' + req.backend + '** backend and streams back here.';
         const model = req.backend === 'vllm' ? 'qwen3-32b' : 'writer';
         listeners.forEach((l) => l({ requestId: req.requestId, type: 'route', route: 'auto', model }));
+        if (settings.toolsEnabled && settings.mcpServers.length) {
+          const call = { id: 'm1', name: 'filesystem__list_directory', tool: 'list_directory', server: 'Filesystem', arguments: { path: '~/Documents' }, result: '', status: 'approval' as const };
+          listeners.forEach((l) => l({ requestId: req.requestId, type: 'tool', call }));
+          await new Promise<void>((r) => { approve = r; });
+          listeners.forEach((l) => l({ requestId: req.requestId, type: 'tool', call: { ...call, status: 'done', result: '[FILE] notes.md\n[DIR] projects' } }));
+        }
         for (const word of reply.split(/(?<= )/)) {
           await new Promise((r) => setTimeout(r, 40));
           listeners.forEach((l) => l({ requestId: req.requestId, type: 'delta', text: word }));
@@ -106,6 +130,7 @@ export const mockBridge = {
         else conversations.push({ session: req.session, title: req.prompt.slice(0, 60), pinned: false, settings: {}, created: Date.now(), updated: Date.now() });
         return ok({ route: 'auto', model, reply, seq: turn.seq, backend: req.backend, routing: turn.routing });
       }
+      case 'chat:approve': approve(); return ok(undefined);
       case 'decide:run': return ok({ q1: { type: 'choice', choice: 'returns', confidence: 0.92 } });
       case 'backend:probe': return ok({ ok: true, status: 200, ms: 182 });
       case 'update:get': case 'update:check': return ok({ status: 'latest', version: '1.0.1', canInstall: true, supported: true });

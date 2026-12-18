@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  Bot, CheckCircle2, Cloud, Cpu, ExternalLink, Info, Loader2, Plus, Server, SlidersHorizontal, Sparkles, Trash2, X, XCircle,
+  Bot, CheckCircle2, ClipboardPaste, Cloud, Cpu, ExternalLink, Info, Loader2, Plug, Plus, Server, SlidersHorizontal, Sparkles, Trash2, Wrench, X, XCircle,
 } from 'lucide-react';
-import { api, newId, type Assistant, type Backend, type Kind, type ModelEntry, type Settings, type UpdateState } from '../api';
+import { api, newId, type Assistant, type Backend, type Kind, type McpServer, type ModelEntry, type Settings, type UpdateState } from '../api';
 import { updateText } from './UpdateNotice';
 import { useT } from '../i18n';
 
-type Tab = 'general' | 'backends' | 'models' | 'assistants' | 'about';
+type Tab = 'general' | 'backends' | 'models' | 'tools' | 'assistants' | 'about';
 
 function Field(props: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -134,7 +134,156 @@ function ModelEditor({ model, onChange, onRemove }: { model: ModelEntry; onChang
         <Field label={t('Text budget (bytes)')} hint={t('History is trimmed to fit this budget.')}>
           <input type="number" min={512} step={1000} value={model.textBudgetBytes} onChange={(e) => onChange({ ...model, textBudgetBytes: Number(e.target.value) })} />
         </Field>
+        <Field label={t('Tool calling')} hint={t('Turn on if the model supports OpenAI function calling. With tools on, routing prefers these models.')}>
+          <div className="chips">
+            <button className={'chip' + (model.tools ? ' on' : '')} onClick={() => onChange({ ...model, tools: !model.tools })}>
+              <Wrench size={12} /> {model.tools ? t('Supported') : t('Not supported')}
+            </button>
+          </div>
+        </Field>
       </div>
+    </div>
+  );
+}
+
+const IMPORT_EXAMPLE = '{\n  "mcpServers": {\n    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] }\n  }\n}';
+const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+function parsePairs(text: string, sep: '=' | ':') {
+  const out: Record<string, string> = {};
+  for (const line of lines(text)) {
+    const at = line.indexOf(sep);
+    if (at > 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return out;
+}
+const formatPairs = (pairs: Record<string, string> | undefined, sep: string) =>
+  Object.entries(pairs ?? {}).map(([k, v]) => k + sep + v).join('\n');
+
+/** Function names are built from the server ID, so keep it short and plain. */
+export function serverIds(servers: McpServer[]) {
+  const taken = new Set<string>();
+  return servers.map((s) => {
+    const base = (s.name || 'server').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'server';
+    let id = base;
+    for (let i = 2; taken.has(id); i++) id = base + '-' + i;
+    taken.add(id);
+    return { ...s, id };
+  });
+}
+
+/** Read the common `{ "mcpServers": { name: { command, args, env } | { url, headers } } }` format. */
+export function importServers(json: string): McpServer[] {
+  const parsed = JSON.parse(json);
+  const map = parsed?.mcpServers ?? parsed?.servers ?? parsed;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('Expected an object of servers');
+  return Object.entries(map as Record<string, any>).map(([name, cfg]) => {
+    const strings = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as object).map(([k, v]) => [k, String(v)]));
+    if (typeof cfg?.url === 'string')
+      return { id: '', name, transport: 'http', url: cfg.url, headers: strings(cfg.headers), enabled: true, confirm: true };
+    if (typeof cfg?.command === 'string')
+      return { id: '', name, transport: 'stdio', command: cfg.command, args: (cfg.args ?? []).map(String), env: strings(cfg.env), enabled: true, confirm: true };
+    throw new Error(name + ' has neither a command nor a url');
+  });
+}
+
+function TextList(props: { value: string; onCommit(text: string): void; placeholder: string; rows?: number }) {
+  // Edit as free text and parse on blur, so half-typed lines are not lost.
+  const [text, setText] = useState(props.value);
+  useEffect(() => setText(props.value), [props.value]);
+  return (
+    <textarea
+      className="mono"
+      rows={props.rows ?? 2}
+      value={text}
+      placeholder={props.placeholder}
+      spellCheck={false}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => props.onCommit(text)}
+    />
+  );
+}
+
+function ServerTest({ id, dirty }: { id: string; dirty: boolean }) {
+  const t = useT();
+  const [state, setState] = useState<{ busy?: boolean; tools?: { name: string; description: string }[]; error?: string }>({});
+  useEffect(() => setState({}), [dirty]);
+  return (
+    <div className="server-test">
+      <div className="probe">
+        <button
+          className="button ghost small"
+          disabled={state.busy || dirty}
+          title={dirty ? t('Save changes first') : undefined}
+          onClick={async () => {
+            setState({ busy: true });
+            try {
+              setState({ tools: await api.testMcp(id) });
+            } catch (err) {
+              setState({ error: (err as Error).message });
+            }
+          }}
+        >
+          {state.busy ? <Loader2 size={14} className="spin" /> : null}
+          {t('Connect and list tools')}
+        </button>
+        {state.tools && <span className="probe-result ok"><CheckCircle2 size={14} /> {t('{n} tools', { n: state.tools.length })}</span>}
+        {state.error && <span className="probe-result bad"><XCircle size={14} /> {state.error}</span>}
+      </div>
+      {state.tools && state.tools.length > 0 && (
+        <ul className="tool-list">
+          {state.tools.map((tool) => (
+            <li key={tool.name}><code>{tool.name}</code><span>{tool.description}</span></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ServerEditor({ server, dirty, onChange, onRemove }: { server: McpServer; dirty: boolean; onChange(s: McpServer): void; onRemove(): void }) {
+  const t = useT();
+  return (
+    <div className="card model-card">
+      <div className="card-head">
+        <Plug size={16} />
+        <input className="inline-title" value={server.name} placeholder={t('Server name')} onChange={(e) => onChange({ ...server, name: e.target.value })} />
+        <label className="mini-toggle">
+          <input type="checkbox" checked={server.enabled !== false} onChange={(e) => onChange({ ...server, enabled: e.target.checked })} />
+          {t('Enabled')}
+        </label>
+        <button className="icon-button small" title={t('Remove')} onClick={onRemove}><Trash2 size={14} /></button>
+      </div>
+      <Segmented value={server.transport} onChange={(transport) => onChange({ ...server, transport })} options={[
+        { value: 'stdio', label: t('Local command (stdio)') }, { value: 'http', label: t('Remote URL (HTTP)') },
+      ]} />
+      {server.transport === 'stdio' ? (
+        <div className="grid-2">
+          <Field label={t('Command')}>
+            <input value={server.command ?? ''} placeholder="npx" spellCheck={false} onChange={(e) => onChange({ ...server, command: e.target.value })} />
+          </Field>
+          <Field label={t('Arguments')} hint={t('One per line.')}>
+            <TextList value={(server.args ?? []).join('\n')} placeholder={'-y\n@modelcontextprotocol/server-filesystem\n~/Documents'} rows={3}
+              onCommit={(text) => onChange({ ...server, args: lines(text) })} />
+          </Field>
+          <Field label={t('Environment')} hint={t('KEY=value, one per line. Stored encrypted.')}>
+            <TextList value={formatPairs(server.env, '=')} placeholder="GITHUB_TOKEN=…"
+              onCommit={(text) => onChange({ ...server, env: parsePairs(text, '=') })} />
+          </Field>
+        </div>
+      ) : (
+        <div className="grid-2">
+          <Field label={t('URL')}>
+            <input value={server.url ?? ''} placeholder="https://example.com/mcp" spellCheck={false} onChange={(e) => onChange({ ...server, url: e.target.value })} />
+          </Field>
+          <Field label={t('Headers')} hint={t('Name: value, one per line. Stored encrypted.')}>
+            <TextList value={formatPairs(server.headers, ': ')} placeholder="Authorization: Bearer …"
+              onCommit={(text) => onChange({ ...server, headers: parsePairs(text, ':') })} />
+          </Field>
+        </div>
+      )}
+      <Toggle label={t('Ask before each tool call')} hint={t('Show the arguments and wait for Allow. Turn off only for servers you trust.')}
+        checked={server.confirm !== false} onChange={(confirm) => onChange({ ...server, confirm })} />
+      <ServerTest id={server.previousId ?? server.id} dirty={dirty} />
     </div>
   );
 }
@@ -145,12 +294,21 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
   // previousId lets the main process keep a stored key when an alias is renamed.
   const [draft, setDraft] = useState<Settings>(() => {
     const copy = structuredClone(props.settings);
-    return { ...copy, models: copy.models.map((m) => ({ ...m, previousId: m.id })) };
+    return {
+      ...copy,
+      models: copy.models.map((m) => ({ ...m, previousId: m.id })),
+      mcpServers: copy.mcpServers.map((s) => ({ ...s, previousId: s.id })),
+    };
   });
+  const [importText, setImportText] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [info, setInfo] = useState<{ version: string; dataDir: string }>();
-  const strip = (s: Settings) => JSON.stringify({ ...s, models: s.models.map(({ previousId, ...m }) => m) });
+  const strip = (s: Settings) => JSON.stringify({
+    ...s,
+    models: s.models.map(({ previousId, ...m }) => m),
+    mcpServers: s.mcpServers.map(({ previousId, ...m }) => m),
+  });
   const dirty = strip(draft) !== strip(props.settings);
 
   useEffect(() => {
@@ -167,10 +325,15 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
   async function save() {
     const ids = draft.models.map((m) => m.id);
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length) return setError(t('Each model needs a unique alias.'));
+    for (const s of draft.mcpServers) {
+      if (!s.name.trim()) return setError(t('Each MCP server needs a name.'));
+      if (s.transport === 'stdio' ? !s.command?.trim() : !/^https?:\/\//.test(s.url ?? ''))
+        return setError(t('{name} needs a command or an http(s) URL.', { name: s.name }));
+    }
     setSaving(true);
     setError('');
     try {
-      props.onSaved(await api.saveSettings(draft));
+      props.onSaved(await api.saveSettings({ ...draft, mcpServers: serverIds(draft.mcpServers) }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -182,6 +345,7 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
     { id: 'general', label: t('General'), icon: <SlidersHorizontal size={16} /> },
     { id: 'backends', label: t('Backends'), icon: <Cloud size={16} /> },
     { id: 'models', label: t('Model pool'), icon: <Cpu size={16} /> },
+    { id: 'tools', label: t('Tools (MCP)'), icon: <Wrench size={16} /> },
     { id: 'assistants', label: t('Assistants'), icon: <Bot size={16} /> },
     { id: 'about', label: t('About'), icon: <Info size={16} /> },
   ];
@@ -285,6 +449,60 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                 >
                   <Plus size={15} /> {t('Add model')}
                 </button>
+              </>
+            )}
+
+            {tab === 'tools' && (
+              <>
+                <h3>{t('Tools (MCP)')}</h3>
+                <p className="section-intro">{t('Connect Model Context Protocol servers so models can search, read files or call your services. Tools go to System Duo and to pool models marked for tool calling.')}</p>
+                <Toggle label={t('Let models use tools')} hint={t('Turn off to chat without any tools.')} checked={draft.toolsEnabled} onChange={(toolsEnabled) => set({ toolsEnabled })} />
+                <div className="divider" />
+                {draft.mcpServers.map((s, i) => (
+                  <ServerEditor
+                    key={i}
+                    server={s}
+                    dirty={dirty || !s.previousId}
+                    onChange={(next) => set({ mcpServers: draft.mcpServers.map((x, j) => (j === i ? next : x)) })}
+                    onRemove={() => set({ mcpServers: draft.mcpServers.filter((_, j) => j !== i) })}
+                  />
+                ))}
+                {importText !== null && (
+                  <div className="card">
+                    <Field label={t('Paste an mcpServers JSON config')} hint={t('The format used by most MCP server READMEs.')}>
+                      <textarea className="mono" rows={6} value={importText} spellCheck={false}
+                        placeholder={IMPORT_EXAMPLE}
+                        onChange={(e) => setImportText(e.target.value)} />
+                    </Field>
+                    <div className="edit-actions">
+                      <button className="button ghost small" onClick={() => setImportText(null)}>{t('Cancel')}</button>
+                      <button className="button primary small" onClick={() => {
+                        try {
+                          set({ mcpServers: [...draft.mcpServers, ...importServers(importText)] });
+                          setImportText(null);
+                          setError('');
+                        } catch (err) {
+                          setError(t('Could not read that JSON: {msg}', { msg: (err as Error).message }));
+                        }
+                      }}>{t('Import')}</button>
+                    </div>
+                  </div>
+                )}
+                <div className="button-row">
+                  <button
+                    className="button dashed"
+                    onClick={() => set({ mcpServers: [...draft.mcpServers, {
+                      id: '', name: t('New server'), transport: 'stdio', command: '', args: [], env: {}, enabled: true, confirm: true,
+                    }] })}
+                  >
+                    <Plus size={15} /> {t('Add server')}
+                  </button>
+                  {importText === null && (
+                    <button className="button dashed" onClick={() => setImportText('')}>
+                      <ClipboardPaste size={15} /> {t('Import JSON')}
+                    </button>
+                  )}
+                </div>
               </>
             )}
 

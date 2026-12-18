@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Film, Pencil, RotateCcw, Route } from 'lucide-react';
-import { api, type AttachmentRef, type PendingFile } from '../api';
+import { AlertCircle, AlertTriangle, Ban, Check, ChevronRight, Film, Loader2, Pencil, RotateCcw, Route, Wrench, X } from 'lucide-react';
+import { api, type AttachmentRef, type PendingFile, type ToolCall } from '../api';
 import { useT } from '../i18n';
 import { CopyButton, Markdown } from './Markdown';
 
@@ -86,11 +86,79 @@ function RoutingCard({ routing, model }: { routing: { decision: string | null; t
   );
 }
 
+const pretty = (value: unknown) => {
+  if (typeof value === 'string') return value;
+  try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+};
+
+function ToolCallRow({ call, onApprove }: { call: ToolCall; onApprove?(allow: boolean): void }) {
+  const t = useT();
+  const asking = call.status === 'approval';
+  const [open, setOpen] = useState(false);
+  const expanded = open || asking;
+  const status = {
+    approval: <span className="tool-status ask">{t('Needs approval')}</span>,
+    running: <Loader2 size={14} className="spin" />,
+    done: <Check size={14} className="tool-ok" />,
+    error: <X size={14} className="tool-bad" />,
+    denied: <Ban size={14} className="tool-muted" />,
+  }[call.status];
+  return (
+    <div className={'tool-call' + (asking ? ' asking' : '')}>
+      <button className="tool-head" onClick={() => !asking && setOpen(!open)} aria-expanded={expanded}>
+        <Wrench size={14} className="tool-icon" />
+        <span className="tool-name">
+          {call.server && <span className="tool-server">{call.server}</span>}
+          <code>{call.tool || call.name}</code>
+        </span>
+        {status}
+        {!asking && <ChevronRight size={14} className={'tool-chevron' + (open ? ' open' : '')} />}
+      </button>
+      {expanded && (
+        <div className="tool-body">
+          <div className="tool-label">{t('Arguments')}</div>
+          <pre>{pretty(call.arguments) || '{}'}</pre>
+          {call.result && !asking && (
+            <>
+              <div className="tool-label">{call.status === 'error' ? t('Error') : t('Result')}</div>
+              <pre>{call.result}</pre>
+            </>
+          )}
+          {asking && onApprove && (
+            <div className="tool-approve">
+              <span>{t('Allow {server} to run this tool?', { server: call.server || t('the server') })}</span>
+              <button className="button ghost small" onClick={() => onApprove(false)}>{t('Deny')}</button>
+              <button className="button primary small" onClick={() => onApprove(true)}>{t('Allow')}</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ToolCalls(props: { calls: ToolCall[]; notices?: string[]; onApprove?(callId: string, allow: boolean): void }) {
+  if (!props.calls.length && !props.notices?.length) return null;
+  return (
+    <div className="tool-calls">
+      {props.notices?.map((n, i) => (
+        <div key={i} className="tool-notice"><AlertTriangle size={14} /> <span>{n}</span></div>
+      ))}
+      {props.calls.map((c) => (
+        <ToolCallRow key={c.id} call={c} onApprove={props.onApprove && ((allow) => props.onApprove!(c.id, allow))} />
+      ))}
+    </div>
+  );
+}
+
 export function AssistantMessage(props: {
   text: string;
   model?: string;
   backendLabel?: string;
   routing?: { decision: string | null; trace: string | null };
+  tools?: ToolCall[];
+  notices?: string[];
+  onApprove?(callId: string, allow: boolean): void;
   streaming?: boolean;
   waiting?: boolean;
   error?: string;
@@ -103,10 +171,15 @@ export function AssistantMessage(props: {
     <div className="message assistant">
       <div className="assistant-avatar">J</div>
       <div className="assistant-body">
+        <ToolCalls calls={props.tools ?? []} notices={props.notices} onApprove={props.onApprove} />
         {props.waiting && !props.text ? (
           <div className="thinking">
             <span /><span /><span />
-            <em>{props.model ? t('Routed to {model}', { model: props.model }) : t('Choosing a model…')}</em>
+            <em>
+              {props.tools?.some((c) => c.status === 'approval') ? t('Waiting for your approval…')
+                : props.tools?.some((c) => c.status === 'running') ? t('Running tool…')
+                : props.model ? t('Routed to {model}', { model: props.model }) : t('Choosing a model…')}
+            </em>
           </div>
         ) : (
           props.text && <Markdown text={props.text + (props.streaming ? ' ▍' : '')} />

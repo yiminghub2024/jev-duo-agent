@@ -2,16 +2,20 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { ask, decide, mediaFromBytes, mimeFor, MEDIA_LIMIT } from '../../src/agent.js';
 import { fromProfile } from '../../src/config.js';
+import { McpManager } from '../../src/mcp.js';
 
 /**
  * Everything the desktop window can ask for. Kept free of Electron imports so
  * it can be tested in plain Node against a local HTTP fixture.
  */
 export class AgentService {
-  constructor({ archive, store }) {
+  constructor({ archive, store, mcp = new McpManager({ name: 'jev-duo' }) }) {
     this.archive = archive;
     this.store = store;
+    this.mcp = mcp;
     this.running = new Map();
+    // requestId:callId → resolve(allow) for tool calls waiting on the user.
+    this.approvals = new Map();
   }
 
   settings() {
@@ -43,6 +47,7 @@ export class AgentService {
       model: turn.model,
       attachments: turn.attachments,
       routing: turn.hasRouting ? { decision: turn.decision, trace: turn.trace } : undefined,
+      tools: turn.tools,
     }));
   }
 
@@ -89,6 +94,15 @@ export class AgentService {
     this.running.set(request.requestId, controller);
     try {
       const media = this.#media(request.attachments);
+      const servers = settings.toolsEnabled !== false && request.tools !== false
+        ? (settings.mcpServers ?? []).filter((s) => s.enabled !== false)
+        : [];
+      let tools = [];
+      if (servers.length) {
+        const found = await this.mcp.tools(servers);
+        tools = found.tools;
+        for (const e of found.errors) emit({ type: 'notice', text: e.message });
+      }
       const result = await ask(
         config,
         this.archive,
@@ -104,6 +118,17 @@ export class AgentService {
           replaceLast: request.replaceLast === true,
           onRoute: (route, model) => emit({ type: 'route', route, model }),
           onText: (text) => emit({ type: 'delta', text }),
+          tools,
+          onToolCall: (call) => emit({ type: 'tool', call }),
+          callTool: async (tool, args, call) => {
+            if (tool.confirm) {
+              emit({ type: 'tool', call: { ...call, status: 'approval' } });
+              const allowed = await this.#approval(request.requestId, call.id, controller.signal);
+              if (!allowed) return { text: 'The user declined this tool call.', status: 'denied' };
+              emit({ type: 'tool', call: { ...call, status: 'running' } });
+            }
+            return this.mcp.call(tool, args, controller.signal);
+          },
         },
       );
       return { ...result, backend };
@@ -117,6 +142,39 @@ export class AgentService {
 
   abort(requestId) {
     this.running.get(requestId)?.abort();
+  }
+
+  #approval(requestId, callId, signal) {
+    const key = requestId + ':' + callId;
+    return new Promise((resolve, reject) => {
+      const stop = () => {
+        this.approvals.delete(key);
+        reject(new Error('Stopped'));
+      };
+      if (signal.aborted) return stop();
+      signal.addEventListener('abort', stop, { once: true });
+      this.approvals.set(key, (allow) => {
+        signal.removeEventListener('abort', stop);
+        this.approvals.delete(key);
+        resolve(allow === true);
+      });
+    });
+  }
+
+  /** Answer a pending tool-call approval from the chat. */
+  approve(requestId, callId, allow) {
+    this.approvals.get(requestId + ':' + callId)?.(allow);
+  }
+
+  /** Start one saved MCP server and list its tools. */
+  async testServer(id) {
+    const server = (this.store.get().mcpServers ?? []).find((s) => s.id === id);
+    if (!server) throw new Error('Save the server first');
+    return this.mcp.test(server);
+  }
+
+  close() {
+    return this.mcp.close();
   }
 
   /** Typed decision (choice, score, yes/no …) through the backend's System One service. */

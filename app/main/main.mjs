@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Archive } from '../../src/archive.js';
+import { McpManager } from '../../src/mcp.js';
 import { AgentService } from './service.mjs';
 import { SettingsStore } from './store.mjs';
 import { Updater } from './updater.mjs';
@@ -67,7 +68,7 @@ function handle(channel, fn) {
 app.whenReady().then(() => {
   const archive = new Archive(process.env.JEV_DATA_DIR || join(homedir(), '.jev-duo'));
   const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'), safeStorage);
-  service = new AgentService({ archive, store });
+  service = new AgentService({ archive, store, mcp: new McpManager({ name: 'jev-duo', version: app.getVersion() }) });
   const updater = new Updater((state) => {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:status', state);
   });
@@ -107,6 +108,8 @@ app.whenReady().then(() => {
     }),
   );
   handle('chat:abort', (_e, requestId) => service.abort(requestId));
+  handle('chat:approve', (_e, requestId, callId, allow) => service.approve(requestId, callId, allow));
+  handle('mcp:test', (_e, id) => service.testServer(id));
   handle('decide:run', (_e, request) => service.decide(request));
   handle('backend:probe', (_e, backend) => service.probe(backend));
   handle('app:info', () => ({
@@ -126,7 +129,10 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  app.on('will-quit', () => archive.close());
+  app.on('will-quit', () => {
+    service.close();
+    archive.close();
+  });
 });
 
 app.on('window-all-closed', () => {
