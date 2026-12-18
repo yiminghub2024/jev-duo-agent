@@ -5,6 +5,7 @@ import { ChatView } from './components/ChatView';
 import { DecisionView } from './components/DecisionView';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar } from './components/Sidebar';
+import { UpdateToast } from './components/UpdateNotice';
 
 function useSystemDark() {
   const query = window.matchMedia('(prefers-color-scheme: dark)');
@@ -107,6 +108,7 @@ export function App() {
         ) : (
           <DecisionView settings={settings} />
         )}
+        <UpdateToast update={update} />
         {settingsTab && (
           <SettingsDialog
             settings={settings}

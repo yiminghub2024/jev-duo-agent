@@ -75,12 +75,13 @@ app.whenReady().then(() => {
   });
   const updater = new Updater((state) => {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:status', state);
-  });
+  }, { enabled: store.get().autoUpdate !== false });
 
   handle('settings:get', () => service.settings());
   handle('settings:save', (_e, next) => {
     const saved = service.saveSettings(next);
     nativeTheme.themeSource = saved.theme;
+    if ((saved.autoUpdate !== false) !== updater.enabled) updater.setEnabled(saved.autoUpdate !== false);
     return saved;
   });
   handle('conversations:list', (_e, query) => service.conversations(query));

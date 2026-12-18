@@ -66,6 +66,7 @@ export interface Settings {
   stream: boolean;
   showRouting: boolean;
   sendOnEnter: boolean;
+  autoUpdate: boolean;
   providers: {
     vllm: { baseUrl: string; apiKey: string };
     typesafe: { baseUrl: string; apiKey: string };
