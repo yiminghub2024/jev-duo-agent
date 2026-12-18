@@ -30,7 +30,7 @@ export function htmlToText(html) {
   const title = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
   let body = html
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|noscript|svg|template|iframe|head|canvas|select|button)\b[\s\S]*?<\/\1>/gi, '');
+    .replace(/<(script|style|noscript|svg|template|iframe|head|canvas|select)\b[\s\S]*?<\/\1>/gi, '');
   // Prefer the main content when the page marks it.
   const article = [...body.matchAll(/<article\b[\s\S]*?<\/article>/gi)].map((m) => m[0])
     .sort((a, b) => b.length - a.length)[0];
@@ -71,7 +71,12 @@ export function parseBing(html) {
     const snippet = chunk.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? '';
     const url = unwrapBing(link[1]);
     if (!/^https?:\/\//.test(url)) continue;
-    results.push({ title: stripTags(link[2]), url, snippet: stripTags(snippet).replace(/^\S+ · /, '') });
+    results.push({
+      title: stripTags(link[2]),
+      url,
+      // Drop the date prefix and Bing's own "Read more" link text.
+      snippet: stripTags(snippet).replace(/^\S+ · /, '').replace(/\s*(阅读更多|閱讀更多|Read more|See more)$/i, ''),
+    });
   }
   return results;
 }
@@ -221,6 +226,9 @@ export class WebTools {
       }
       case 'duckduckgo': {
         const html = await (await this.#get('https://html.duckduckgo.com/html/?q=' + q, signal)).text();
+        // DuckDuckGo answers suspected bots with a challenge page instead of results.
+        if (/anomaly-modal|challenge-form/.test(html) && !/result__a/.test(html))
+          throw new Error('DuckDuckGo asked for a captcha');
         return parseDuckDuckGo(html);
       }
       case 'tavily': {

@@ -14,7 +14,7 @@ import { startFixture } from './fixture-server.mjs';
 const bingHtml = `<ol id="b_results">
 <li class="b_algo" data-id=""><div class="b_tpcn"><a class="tilk" href="https://weather.com.cn/">site</a></div>
 <h2><a target="_blank" href="https://www.bing.com/ck/a?!&amp;&amp;p=abc&amp;u=a1${Buffer.from('https://www.weather.com.cn/weather/101010100.shtml').toString('base64url')}&amp;ntb=1" h="ID=SERP">北京天气预报 - <strong>中国天气网</strong></a></h2>
-<div class="b_caption"><p class="b_lineclamp2">2026-12-18 · 北京今天晴，&amp; 最高 3&#8451;</p></div></li>
+<div class="b_caption"><p class="b_lineclamp2">2026-12-18 · 北京今天晴，&amp; 最高 3&#8451; …阅读更多</p></div></li>
 <li class="b_algo"><h2><a href="https://example.com/b">Second</a></h2><div class="b_caption"><p>Two</p></div></li>
 <li class="b_ad"><h2><a href="https://ads.example">Ad</a></h2></li>
 </ol>`;
@@ -26,7 +26,7 @@ const ddgHtml = `<div class="result results_links result--ad"><a rel="nofollow" 
 
 test('Bing and DuckDuckGo result pages are parsed, tracking links unwrapped and ads skipped', () => {
   assert.deepEqual(parseBing(bingHtml), [
-    { title: '北京天气预报 - 中国天气网', url: 'https://www.weather.com.cn/weather/101010100.shtml', snippet: '北京今天晴，& 最高 3℃' },
+    { title: '北京天气预报 - 中国天气网', url: 'https://www.weather.com.cn/weather/101010100.shtml', snippet: '北京今天晴，& 最高 3℃ …' },
     { title: 'Second', url: 'https://example.com/b', snippet: 'Two' },
   ]);
   assert.deepEqual(parseDuckDuckGo(ddgHtml), [
