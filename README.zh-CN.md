@@ -22,6 +22,7 @@
 - **按能力选模型。** 每个模型声明可读取的输入类型（文本、图片、视频）和文本预算。本轮只会发给能读取附件的模型，再由路由或 Jev 从中选择。
 - **轻量的多模态历史。** 之后的请求里，之前的图片和视频只保留一句说明，纯文本模型也能回答关于图表的追问。
 - **常用的对话功能都有。** 流式输出与停止、重新生成、编辑后重发、表格与代码高亮的 Markdown、拖放或粘贴附件、会话搜索、置顶、重命名、导出 Markdown、快捷键。
+- **内置联网搜索。** 无需配置即可搜索网页、读取网页正文（默认用必应或 DuckDuckGo，无需 Key；也支持 Tavily、Brave、SearXNG），问“北京天气”直接就能查。
 - **MCP 工具调用。** 接入任意 [Model Context Protocol](https://modelcontextprotocol.io) 服务（本地 stdio 或远程 Streamable HTTP），模型就能调用它的工具：搜索、读写文件、数据库、你自己的 API。每次调用都会显示参数和结果，默认先征得你同意再执行。在“设置 > 工具（MCP）”里添加，或直接粘贴 README 里常见的 `mcpServers` JSON。
 - **助手。** 为会话选择带系统提示词的助手。
 - **类型化决策。** 向 System One 提出单选或是非问题，获得结构化答案。
@@ -38,6 +39,7 @@
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **内置联网搜索与网页读取**，无需配置；没有接入工具时输入框旁会提示“未接工具”。 |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | 工具调用支持**始终允许**：在审批卡片上点一次，或在设置里打开开关，之后的工具调用都不再询问。 |
 | [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP 工具调用**：接入本地或远程 MCP 服务，模型可调用其工具，每次调用可审批；路由优先选择支持 function calling 的模型。 |
 | [1.0.2](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.2) | 2026-12-17 | **应用内自动更新**；把 TypeSafe Jev 加进模型池时给出明确提示（它只负责路由，不生成回复）。 |

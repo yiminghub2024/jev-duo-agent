@@ -15,6 +15,17 @@ export interface ModelEntry {
   enabled?: boolean;
 }
 
+export type SearchProvider = 'auto' | 'bing' | 'duckduckgo' | 'tavily' | 'brave' | 'searxng';
+
+/** Built-in web_search and fetch_page. */
+export interface WebToolSettings {
+  enabled: boolean;
+  provider: SearchProvider;
+  apiKey: string;
+  baseUrl: string;
+  confirm: boolean;
+}
+
 /** An MCP server whose tools the model may call. Env and header values are secrets. */
 export interface McpServer {
   id: string;
@@ -63,6 +74,7 @@ export interface Settings {
   models: ModelEntry[];
   toolsEnabled: boolean;
   autoApproveTools: boolean;
+  webTools: WebToolSettings;
   mcpServers: McpServer[];
   assistants: Assistant[];
 }

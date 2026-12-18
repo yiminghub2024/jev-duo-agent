@@ -33,6 +33,8 @@ async function setup(t, options) {
       { id: 'vision', baseUrl: fixture.baseUrl, model: 'eyes', description: 'look', inputs: ['text', 'image'], textBudgetBytes: 8000, apiKey: 'm-secret' },
     ],
     assistants: [{ id: 'tr', name: 'Translator', icon: '文', prompt: 'Translate to English.' }],
+
+    webTools: { enabled: false },
   });
   const service = new AgentService({ archive, store });
   t.after(async () => {

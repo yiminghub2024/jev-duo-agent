@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, Cpu, Download, ImageIcon, KeyRound, Server, Sparkles, Type, Video, Wrench } from 'lucide-react';
+import { Cloud, Cpu, Download, ImageIcon, KeyRound, Server, Sparkles, Globe, Type, Video, Wrench } from 'lucide-react';
 import {
   api, newId, type Backend, type Conversation, type ConversationSettings, type PendingFile, type Settings, type ToolCall, type Turn,
 } from '../api';
@@ -292,23 +292,29 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
           placeholder={t('Message {name}…', { name: assistant?.name ? t(assistant.name) : 'Jev Duo' })}
           focusKey={session}
           footer={<>
-            {settings.toolsEnabled && settings.mcpServers.some((s) => s.enabled !== false) ? (
-              <button
-                className="tools-pill"
-                title={t('Tools from: {names}', { names: settings.mcpServers.filter((s) => s.enabled !== false).map((s) => s.name).join(', ') })}
-                onClick={() => onOpenSettings('tools')}
-              >
-                <Wrench size={14} />
-                <span>{t('{n} MCP', { n: settings.mcpServers.filter((s) => s.enabled !== false).length })}</span>
-                {settings.autoApproveTools && <span className="tools-auto">{t('Auto-approve')}</span>}
-              </button>
-            ) : (
-              // Without this, models asked for live data tend to fake a tool call in plain text.
-              <button className="tools-pill off" title={t('No tools are connected, so the model cannot search or fetch live data. Add an MCP server.')} onClick={() => onOpenSettings('tools')}>
-                <Wrench size={14} />
-                <span>{settings.toolsEnabled ? t('No tools') : t('Tools off')}</span>
-              </button>
-            )}
+            {(() => {
+              const servers = settings.toolsEnabled ? settings.mcpServers.filter((s) => s.enabled !== false) : [];
+              const web = settings.toolsEnabled && settings.webTools.enabled;
+              if (!web && !servers.length)
+                // Without this, models asked for live data tend to fake a tool call in plain text.
+                return (
+                  <button className="tools-pill off" title={t('No tools are connected, so the model cannot search or fetch live data.')} onClick={() => onOpenSettings('tools')}>
+                    <Wrench size={14} />
+                    <span>{settings.toolsEnabled ? t('No tools') : t('Tools off')}</span>
+                  </button>
+                );
+              return (
+                <button
+                  className="tools-pill"
+                  title={[web ? t('Web search') : '', ...servers.map((s) => s.name)].filter(Boolean).join(', ')}
+                  onClick={() => onOpenSettings('tools')}
+                >
+                  {web ? <Globe size={14} /> : <Wrench size={14} />}
+                  <span>{[web ? t('Web') : '', servers.length ? t('{n} MCP', { n: servers.length }) : ''].filter(Boolean).join(' · ')}</span>
+                  {settings.autoApproveTools && <span className="tools-auto">{t('Auto-approve')}</span>}
+                </button>
+              );
+            })()}
             {settings.assistants.length > 1 && (
               <Dropdown
                 compact
