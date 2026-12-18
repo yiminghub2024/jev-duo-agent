@@ -91,7 +91,7 @@ const pretty = (value: unknown) => {
   try { return JSON.stringify(value, null, 2); } catch { return String(value); }
 };
 
-function ToolCallRow({ call, onApprove }: { call: ToolCall; onApprove?(allow: boolean): void }) {
+function ToolCallRow({ call, onApprove }: { call: ToolCall; onApprove?(allow: boolean, always?: boolean): void }) {
   const t = useT();
   const asking = call.status === 'approval';
   const [open, setOpen] = useState(false);
@@ -128,6 +128,8 @@ function ToolCallRow({ call, onApprove }: { call: ToolCall; onApprove?(allow: bo
             <div className="tool-approve">
               <span>{t('Allow {server} to run this tool?', { server: call.server || t('the server') })}</span>
               <button className="button ghost small" onClick={() => onApprove(false)}>{t('Deny')}</button>
+              <button className="button ghost small" title={t('Run all tool calls without asking. You can turn this off in Settings > Tools (MCP).')}
+                onClick={() => onApprove(true, true)}>{t('Always allow')}</button>
               <button className="button primary small" onClick={() => onApprove(true)}>{t('Allow')}</button>
             </div>
           )}
@@ -137,7 +139,7 @@ function ToolCallRow({ call, onApprove }: { call: ToolCall; onApprove?(allow: bo
   );
 }
 
-export function ToolCalls(props: { calls: ToolCall[]; notices?: string[]; onApprove?(callId: string, allow: boolean): void }) {
+export function ToolCalls(props: { calls: ToolCall[]; notices?: string[]; onApprove?(callId: string, allow: boolean, always?: boolean): void }) {
   if (!props.calls.length && !props.notices?.length) return null;
   return (
     <div className="tool-calls">
@@ -145,7 +147,7 @@ export function ToolCalls(props: { calls: ToolCall[]; notices?: string[]; onAppr
         <div key={i} className="tool-notice"><AlertTriangle size={14} /> <span>{n}</span></div>
       ))}
       {props.calls.map((c) => (
-        <ToolCallRow key={c.id} call={c} onApprove={props.onApprove && ((allow) => props.onApprove!(c.id, allow))} />
+        <ToolCallRow key={c.id} call={c} onApprove={props.onApprove && ((allow, always) => props.onApprove!(c.id, allow, always))} />
       ))}
     </div>
   );
@@ -158,7 +160,7 @@ export function AssistantMessage(props: {
   routing?: { decision: string | null; trace: string | null };
   tools?: ToolCall[];
   notices?: string[];
-  onApprove?(callId: string, allow: boolean): void;
+  onApprove?(callId: string, allow: boolean, always?: boolean): void;
   streaming?: boolean;
   waiting?: boolean;
   error?: string;

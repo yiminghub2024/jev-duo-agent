@@ -30,6 +30,7 @@ let settings: Settings = {
     },
   ],
   toolsEnabled: true,
+  autoApproveTools: false,
   mcpServers: [
     { id: 'filesystem', name: 'Filesystem', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '~/Documents'], env: {}, enabled: true, confirm: true },
     { id: 'docs', name: 'Docs search', transport: 'http', url: 'https://mcp.example.com/mcp', headers: { Authorization: '••••••••' }, enabled: true, confirm: false },
@@ -112,8 +113,10 @@ export const mockBridge = {
         listeners.forEach((l) => l({ requestId: req.requestId, type: 'route', route: 'auto', model }));
         if (settings.toolsEnabled && settings.mcpServers.length) {
           const call = { id: 'm1', name: 'filesystem__list_directory', tool: 'list_directory', server: 'Filesystem', arguments: { path: '~/Documents' }, result: '', status: 'approval' as const };
-          listeners.forEach((l) => l({ requestId: req.requestId, type: 'tool', call }));
-          await new Promise<void>((r) => { approve = r; });
+          if (!settings.autoApproveTools) {
+            listeners.forEach((l) => l({ requestId: req.requestId, type: 'tool', call }));
+            await new Promise<void>((r) => { approve = r; });
+          }
           listeners.forEach((l) => l({ requestId: req.requestId, type: 'tool', call: { ...call, status: 'done', result: '[FILE] notes.md\n[DIR] projects' } }));
         }
         for (const word of reply.split(/(?<= )/)) {
@@ -130,7 +133,10 @@ export const mockBridge = {
         else conversations.push({ session: req.session, title: req.prompt.slice(0, 60), pinned: false, settings: {}, created: Date.now(), updated: Date.now() });
         return ok({ route: 'auto', model, reply, seq: turn.seq, backend: req.backend, routing: turn.routing });
       }
-      case 'chat:approve': approve(); return ok(undefined);
+      case 'chat:approve':
+        if (args[2] && args[3]) settings = { ...settings, autoApproveTools: true };
+        approve();
+        return ok(args[2] && args[3] ? settings : undefined);
       case 'decide:run': return ok({ q1: { type: 'choice', choice: 'returns', confidence: 0.92 } });
       case 'backend:probe': return ok({ ok: true, status: 200, ms: 182 });
       case 'update:get': case 'update:check': return ok({ status: 'latest', version: '1.0.1', canInstall: true, supported: true });

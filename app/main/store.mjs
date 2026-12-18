@@ -18,6 +18,8 @@ export const defaults = () => ({
   // MCP servers whose tools the model may call. Each entry:
   // { id, name, transport: 'stdio' | 'http', command, args, env, url, headers, enabled, confirm }
   toolsEnabled: true,
+  // Run every tool call without asking, like the "always allow" mode of other agents.
+  autoApproveTools: false,
   mcpServers: [],
   assistants: [
     {

@@ -146,3 +146,23 @@ test('MCP secrets are encrypted at rest and masked for the window', async (t) =>
   const raw = (await import('node:fs')).readFileSync(store.file, 'utf8');
   assert.ok(!raw.includes('Bearer tok') && !raw.includes('mcp-secret'));
 });
+
+test('"Always allow" saves the setting and later calls run without asking', async (t) => {
+  const { service, store } = await setup(t, { servers: [mathServer({ confirm: true })] });
+  const asked = [];
+  const first = await service.send({ requestId: 'r', session: 's', prompt: 'add', backend: 'local', model: 'agent' }, (e) => {
+    if (e.type === 'tool' && e.call.status === 'approval') {
+      asked.push(e.call.id);
+      setTimeout(() => assert.equal(service.approve('r', e.call.id, true, true).autoApproveTools, true), 5);
+    }
+  });
+  assert.equal(first.reply, 'Tool said: 5');
+  assert.equal(store.get().autoApproveTools, true);
+  const statuses = [];
+  const second = await service.send({ requestId: 'r2', session: 's', prompt: 'again', backend: 'local', model: 'agent' }, (e) => {
+    if (e.type === 'tool') statuses.push(e.call.status);
+  });
+  assert.equal(second.reply, 'Tool said: 5');
+  assert.deepEqual(statuses, ['running', 'done']);
+  assert.equal(asked.length, 1);
+});

@@ -62,6 +62,7 @@ export interface Settings {
   };
   models: ModelEntry[];
   toolsEnabled: boolean;
+  autoApproveTools: boolean;
   mcpServers: McpServer[];
   assistants: Assistant[];
 }
@@ -186,7 +187,8 @@ export const api = {
     replaceLast?: boolean;
   }) => call<SendResult>('chat:send', request),
   abort: (requestId: string) => call<void>('chat:abort', requestId),
-  approve: (requestId: string, callId: string, allow: boolean) => call<void>('chat:approve', requestId, callId, allow),
+  approve: (requestId: string, callId: string, allow: boolean, always = false) =>
+    call<Settings | undefined>('chat:approve', requestId, callId, allow, always),
   testMcp: (id: string) => call<{ name: string; description: string }[]>('mcp:test', id),
   decide: (request: {
     backend: Backend;

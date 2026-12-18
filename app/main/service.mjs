@@ -121,7 +121,8 @@ export class AgentService {
           tools,
           onToolCall: (call) => emit({ type: 'tool', call }),
           callTool: async (tool, args, call) => {
-            if (tool.confirm) {
+            // Read the setting per call, so "Always allow" applies to the rest of this turn too.
+            if (tool.confirm && this.store.get().autoApproveTools !== true) {
               emit({ type: 'tool', call: { ...call, status: 'approval' } });
               const allowed = await this.#approval(request.requestId, call.id, controller.signal);
               if (!allowed) return { text: 'The user declined this tool call.', status: 'denied' };
@@ -161,9 +162,14 @@ export class AgentService {
     });
   }
 
-  /** Answer a pending tool-call approval from the chat. */
-  approve(requestId, callId, allow) {
+  /**
+   * Answer a pending tool-call approval from the chat. With `always`, every
+   * later call runs without asking; returns the updated settings then.
+   */
+  approve(requestId, callId, allow, always = false) {
+    const saved = allow && always ? this.store.update({ autoApproveTools: true }) : undefined;
     this.approvals.get(requestId + ':' + callId)?.(allow);
+    return saved;
   }
 
   /** Start one saved MCP server and list its tools. */
