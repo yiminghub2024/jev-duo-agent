@@ -289,5 +289,8 @@
   "Run all tool calls without asking. You can turn this off in Settings > Tools (MCP).": "之后所有工具调用都不再询问，可在“设置 > 工具（MCP）”中关闭。",
   "Run tools without asking": "工具调用无需确认",
   "Every tool call runs right away, on all servers. Only turn this on if you trust the servers you added.": "所有服务的工具调用都会直接执行。只在信任已添加的服务时打开。",
-  "Auto-approve": "自动执行"
+  "Auto-approve": "自动执行",
+  "No tools are connected, so the model cannot search or fetch live data. Add an MCP server.": "还没有接入任何工具，模型无法联网搜索或获取实时数据。点此添加 MCP 服务。",
+  "No tools": "未接工具",
+  "Tools off": "工具已关闭"
 }

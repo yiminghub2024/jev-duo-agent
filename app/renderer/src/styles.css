@@ -757,3 +757,4 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--text-3); }
 .tool-list span { color: var(--text-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card > .segmented + .grid-2 { margin-top: 0; }
 .tools-auto { padding: 1px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; }
+.tools-pill.off { color: var(--text-3); }

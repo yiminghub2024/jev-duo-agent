@@ -292,7 +292,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
           placeholder={t('Message {name}…', { name: assistant?.name ? t(assistant.name) : 'Jev Duo' })}
           focusKey={session}
           footer={<>
-            {settings.toolsEnabled && settings.mcpServers.some((s) => s.enabled !== false) && (
+            {settings.toolsEnabled && settings.mcpServers.some((s) => s.enabled !== false) ? (
               <button
                 className="tools-pill"
                 title={t('Tools from: {names}', { names: settings.mcpServers.filter((s) => s.enabled !== false).map((s) => s.name).join(', ') })}
@@ -301,6 +301,12 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
                 <Wrench size={14} />
                 <span>{t('{n} MCP', { n: settings.mcpServers.filter((s) => s.enabled !== false).length })}</span>
                 {settings.autoApproveTools && <span className="tools-auto">{t('Auto-approve')}</span>}
+              </button>
+            ) : (
+              // Without this, models asked for live data tend to fake a tool call in plain text.
+              <button className="tools-pill off" title={t('No tools are connected, so the model cannot search or fetch live data. Add an MCP server.')} onClick={() => onOpenSettings('tools')}>
+                <Wrench size={14} />
+                <span>{settings.toolsEnabled ? t('No tools') : t('Tools off')}</span>
               </button>
             )}
             {settings.assistants.length > 1 && (
