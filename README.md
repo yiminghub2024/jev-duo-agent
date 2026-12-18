@@ -46,6 +46,16 @@ Unsigned builds show a warning on first launch. On macOS, right-click the app an
 
 **Updates.** The app checks GitHub Releases at launch and every six hours, and you can check by hand in **Settings → About**. On Windows and Linux (AppImage or deb) the new version downloads in the background and installs when you restart. macOS only installs updates into a signed app, so unsigned macOS builds show the new version with a link to download it.
 
+## Version history
+
+| Version | Date | What changed |
+| --- | --- | --- |
+| [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | **Always allow** for tool calls: one click on the approval card, or a switch in Settings, runs every later tool call without asking. |
+| [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP tool calling.** Connect local or remote MCP servers; models call their tools with per-call approval, and routing prefers models that support function calling. |
+| [1.0.2](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.2) | 2026-12-17 | **In-app updates**, and a clear error when TypeSafe Jev is added as a pool model (it routes, it doesn't write replies). |
+| [1.0.1](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.1) | 2026-12-17 | TypeSafe Jev explained as a System One router that picks among your chat models; its connection test fixed. |
+| [1.0.0](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.0) | 2026-12-17 | First cross-platform release: one desktop app for macOS, Windows and Linux with three backends, visible routing, multimodal history and a local archive. |
+
 ## Quick start
 
 1. Open **Settings → Backends**.

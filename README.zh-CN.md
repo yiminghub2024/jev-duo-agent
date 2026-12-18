@@ -34,6 +34,16 @@
 
 **在线更新。** 应用启动时和之后每 6 小时会检查 GitHub Releases，也可以在“设置 → 关于”里手动检查。Windows 和 Linux（AppImage 或 deb）会在后台下载新版本，重启即可完成更新。macOS 只能给已签名的应用自动安装更新，所以未签名的 macOS 版本会提示有新版本，并给出下载链接。
 
+## 版本记录
+
+| 版本 | 日期 | 主要内容 |
+| --- | --- | --- |
+| [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | 工具调用支持**始终允许**：在审批卡片上点一次，或在设置里打开开关，之后的工具调用都不再询问。 |
+| [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP 工具调用**：接入本地或远程 MCP 服务，模型可调用其工具，每次调用可审批；路由优先选择支持 function calling 的模型。 |
+| [1.0.2](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.2) | 2026-12-17 | **应用内自动更新**；把 TypeSafe Jev 加进模型池时给出明确提示（它只负责路由，不生成回复）。 |
+| [1.0.1](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.1) | 2026-12-17 | 说明 TypeSafe Jev 是在你的对话模型中做选择的 System One 路由；修复它的连接测试。 |
+| [1.0.0](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.0) | 2026-12-17 | 首个跨平台版本：macOS、Windows、Linux 统一桌面客户端，三种后端、路由可见、多模态历史隔离、本地会话存档。 |
+
 ## 快速开始
 
 1. 打开 **设置 → 后端服务**。
