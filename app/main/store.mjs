@@ -20,6 +20,8 @@ export const defaults = () => ({
   toolsEnabled: true,
   // Run every tool call without asking, like the "always allow" mode of other agents.
   autoApproveTools: false,
+  // Built-in web_search and fetch_page. `auto` search needs no key.
+  webTools: { enabled: true, provider: 'auto', apiKey: '', baseUrl: '', confirm: false },
   mcpServers: [],
   assistants: [
     {
@@ -42,6 +44,7 @@ const merge = (base, saved) => ({
   ),
   models: Array.isArray(saved?.models) ? saved.models : base.models,
   mcpServers: Array.isArray(saved?.mcpServers) ? saved.mcpServers : base.mcpServers,
+  webTools: { ...base.webTools, ...saved?.webTools },
   assistants: Array.isArray(saved?.assistants) && saved.assistants.length
     ? saved.assistants
     : base.assistants,
@@ -88,6 +91,7 @@ export class SettingsStore {
         Object.entries(value.providers ?? {}).map(([k, p]) => [k, { ...p, apiKey: fn(p.apiKey) }]),
       ),
       models: (value.models ?? []).map((m) => ({ ...m, apiKey: fn(m.apiKey) })),
+      webTools: value.webTools && { ...value.webTools, apiKey: fn(value.webTools.apiKey) },
       // Environment values and HTTP headers of MCP servers often hold tokens.
       mcpServers: (value.mcpServers ?? []).map((s) => ({
         ...s,
@@ -135,7 +139,10 @@ export class SettingsStore {
       );
       return { ...server, env: keepAll('env'), headers: keepAll('headers'), previousId: undefined };
     });
-    this.value = merge(defaults(), { ...this.value, ...next, providers, models, mcpServers });
+    const webTools = next.webTools
+      ? { ...next.webTools, apiKey: keep(next.webTools.apiKey, this.value.webTools?.apiKey) }
+      : this.value.webTools;
+    this.value = merge(defaults(), { ...this.value, ...next, providers, models, mcpServers, webTools });
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = this.file + '.tmp';
     writeFileSync(tmp, JSON.stringify(this.#mapKeys(this.value, (k) => this.#seal(k)), null, 2), {

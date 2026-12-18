@@ -39,6 +39,8 @@ async function setup(t, { servers = [mathServer()], models, fixtureOptions } = {
       { id: 'agent', baseUrl: fixture.baseUrl, model: 'agent', description: 'tools', inputs: ['text'], textBudgetBytes: 8000, apiKey: '', tools: true },
     ],
     mcpServers: servers,
+
+    webTools: { enabled: false },
   });
   const mcp = new McpManager({ connectTimeout: 10000 });
   const service = new AgentService({ archive, store, mcp });
@@ -165,4 +167,13 @@ test('"Always allow" saves the setting and later calls run without asking', asyn
   assert.equal(second.reply, 'Tool said: 5');
   assert.deepEqual(statuses, ['running', 'done']);
   assert.equal(asked.length, 1);
+});
+
+test('System Duo sends MCP tools to vllm-sr/auto', async (t) => {
+  const { fixture, service } = await setup(t);
+  const result = await service.send({ requestId: 'r', session: 's', prompt: 'add', backend: 'vllm' });
+  const chats = fixture.calls.filter((c) => c.path.endsWith('/chat/completions'));
+  assert.equal(chats[0].body.model, 'vllm-sr/auto');
+  assert.equal(chats[0].body.tools[0].function.name, 'math__add');
+  assert.equal(result.reply, 'Tool said: 5');
 });

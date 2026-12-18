@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  Bot, CheckCircle2, ClipboardPaste, Cloud, Cpu, ExternalLink, Info, Loader2, Plug, Plus, Server, SlidersHorizontal, Sparkles, Trash2, Wrench, X, XCircle,
+  Bot, CheckCircle2, ClipboardPaste, Globe, Cloud, Cpu, ExternalLink, Info, Loader2, Plug, Plus, Server, SlidersHorizontal, Sparkles, Trash2, Wrench, X, XCircle,
 } from 'lucide-react';
-import { api, newId, type Assistant, type Backend, type Kind, type McpServer, type ModelEntry, type Settings, type UpdateState } from '../api';
+import { api, newId, type Assistant, type Backend, type Kind, type McpServer, type ModelEntry, type SearchProvider, type Settings, type UpdateState } from '../api';
 import { updateText } from './UpdateNotice';
 import { useT } from '../i18n';
 
@@ -455,11 +455,44 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
             {tab === 'tools' && (
               <>
                 <h3>{t('Tools (MCP)')}</h3>
-                <p className="section-intro">{t('Connect Model Context Protocol servers so models can search, read files or call your services. Tools go to System Duo and to pool models marked for tool calling.')}</p>
+                <p className="section-intro">{t('Built-in web search, plus Model Context Protocol (MCP) servers for files and your own services. Tools go to System Duo and to pool models marked for tool calling.')}</p>
                 <Toggle label={t('Let models use tools')} hint={t('Turn off to chat without any tools.')} checked={draft.toolsEnabled} onChange={(toolsEnabled) => set({ toolsEnabled })} />
                 <Toggle label={t('Run tools without asking')} hint={t('Every tool call runs right away, on all servers. Only turn this on if you trust the servers you added.')}
                   checked={draft.autoApproveTools} onChange={(autoApproveTools) => set({ autoApproveTools })} />
-                <div className="divider" />
+                <div className="card">
+                  <div className="card-head"><Globe size={16} /><strong>{t('Web search and page reading')}</strong><span className="tag">{t('built in')}</span>
+                    <label className="mini-toggle">
+                      <input type="checkbox" checked={draft.webTools.enabled} onChange={(e) => set({ webTools: { ...draft.webTools, enabled: e.target.checked } })} />
+                      {t('Enabled')}
+                    </label>
+                  </div>
+                  <p className="card-text">{t('Gives models web_search and fetch_page, so they can look up news, weather or docs with no setup.')}</p>
+                  <div className="grid-2">
+                    <Field label={t('Search provider')} hint={draft.webTools.provider === 'auto' ? t('No key needed: tries Bing, then DuckDuckGo.') : undefined}>
+                      <select value={draft.webTools.provider} onChange={(e) => set({ webTools: { ...draft.webTools, provider: e.target.value as SearchProvider } })}>
+                        <option value="auto">{t('Automatic (no key)')}</option>
+                        <option value="bing">Bing</option>
+                        <option value="duckduckgo">DuckDuckGo</option>
+                        <option value="tavily">Tavily (API key)</option>
+                        <option value="brave">Brave Search (API key)</option>
+                        <option value="searxng">SearXNG (URL)</option>
+                      </select>
+                    </Field>
+                    {(draft.webTools.provider === 'tavily' || draft.webTools.provider === 'brave') && (
+                      <Field label={t('API key')}>
+                        <KeyInput value={draft.webTools.apiKey} onChange={(apiKey) => set({ webTools: { ...draft.webTools, apiKey } })} />
+                      </Field>
+                    )}
+                    {draft.webTools.provider === 'searxng' && (
+                      <Field label={t('SearXNG URL')} hint={t('The instance must allow format=json.')}>
+                        <input value={draft.webTools.baseUrl} placeholder="https://searx.example.org" onChange={(e) => set({ webTools: { ...draft.webTools, baseUrl: e.target.value } })} />
+                      </Field>
+                    )}
+                  </div>
+                  <Toggle label={t('Ask before web requests')} hint={t('Off by default: searching and reading public pages does not change anything.')}
+                    checked={draft.webTools.confirm} onChange={(confirm) => set({ webTools: { ...draft.webTools, confirm } })} />
+                </div>
+                <h4 className="subhead">{t('MCP servers')}</h4>
                 {draft.mcpServers.map((s, i) => (
                   <ServerEditor
                     key={i}

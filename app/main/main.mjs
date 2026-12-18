@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, safeStorage, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Archive } from '../../src/archive.js';
 import { McpManager } from '../../src/mcp.js';
+import { WebTools } from '../../src/web.js';
 import { AgentService } from './service.mjs';
 import { SettingsStore } from './store.mjs';
 import { Updater } from './updater.mjs';
@@ -68,7 +69,10 @@ function handle(channel, fn) {
 app.whenReady().then(() => {
   const archive = new Archive(process.env.JEV_DATA_DIR || join(homedir(), '.jev-duo'));
   const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'), safeStorage);
-  service = new AgentService({ archive, store, mcp: new McpManager({ name: 'jev-duo', version: app.getVersion() }) });
+  service = new AgentService({ archive, store, mcp: new McpManager({ name: 'jev-duo', version: app.getVersion() }),
+    // Chromium's network stack, so web tools follow the system proxy.
+    web: new WebTools({ fetch: (url, init) => net.fetch(url, init) }),
+  });
   const updater = new Updater((state) => {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:status', state);
   });

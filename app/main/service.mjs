@@ -3,16 +3,18 @@ import { basename } from 'node:path';
 import { ask, decide, mediaFromBytes, mimeFor, MEDIA_LIMIT } from '../../src/agent.js';
 import { fromProfile } from '../../src/config.js';
 import { McpManager } from '../../src/mcp.js';
+import { WebTools } from '../../src/web.js';
 
 /**
  * Everything the desktop window can ask for. Kept free of Electron imports so
  * it can be tested in plain Node against a local HTTP fixture.
  */
 export class AgentService {
-  constructor({ archive, store, mcp = new McpManager({ name: 'jev-duo' }) }) {
+  constructor({ archive, store, mcp = new McpManager({ name: 'jev-duo' }), web = new WebTools() }) {
     this.archive = archive;
     this.store = store;
     this.mcp = mcp;
+    this.web = web;
     this.running = new Map();
     // requestId:callId → resolve(allow) for tool calls waiting on the user.
     this.approvals = new Map();
@@ -97,10 +99,13 @@ export class AgentService {
       const servers = settings.toolsEnabled !== false && request.tools !== false
         ? (settings.mcpServers ?? []).filter((s) => s.enabled !== false)
         : [];
-      let tools = [];
+      const webSettings = settings.webTools ?? {};
+      let tools = settings.toolsEnabled !== false && request.tools !== false && webSettings.enabled !== false
+        ? this.web.definitions(webSettings)
+        : [];
       if (servers.length) {
         const found = await this.mcp.tools(servers);
-        tools = found.tools;
+        tools = [...tools, ...found.tools];
         for (const e of found.errors) emit({ type: 'notice', text: e.message });
       }
       const result = await ask(
@@ -128,6 +133,7 @@ export class AgentService {
               if (!allowed) return { text: 'The user declined this tool call.', status: 'denied' };
               emit({ type: 'tool', call: { ...call, status: 'running' } });
             }
+            if (tool.builtin) return this.web.call(tool.tool, args, this.store.get().webTools, controller.signal);
             return this.mcp.call(tool, args, controller.signal);
           },
         },

@@ -22,6 +22,7 @@ English · [简体中文](README.zh-CN.md)
 - **Capability-aware model pool.** Each model declares the inputs it reads (text, image, video) and a text budget. A turn only goes to models that can read its attachments, and the router or Jev picks among them.
 - **Multimodal history that stays light.** Earlier images and videos are replaced by a short note in later requests, so a text model can answer a follow-up about a chart.
 - **Everything you expect from a chat client.** Streaming with stop, regenerate, edit-and-resend, Markdown with tables and highlighted code, drag-and-drop or paste attachments, chat search, pin, rename, export to Markdown, and keyboard shortcuts.
+- **Web search built in.** Models can search the web and read pages out of the box (Bing or DuckDuckGo with no key, or Tavily, Brave and SearXNG), so "what's the weather in Beijing" just works.
 - **Tools over MCP.** Connect any [Model Context Protocol](https://modelcontextprotocol.io) server, local (stdio) or remote (Streamable HTTP), and models can call its tools: search, files, databases, your own APIs. Each call shows its arguments and result, and asks for your approval first unless you trust the server.
 - **Assistants.** Named system prompts you pick per chat.
 - **Typed decisions.** Ask System One a choice or yes/no question and get a structured answer.
@@ -50,6 +51,7 @@ Unsigned builds show a warning on first launch. On macOS, right-click the app an
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **Built-in web search and page reading** with no setup, and a "No tools" hint in the composer when nothing is connected. |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | **Always allow** for tool calls: one click on the approval card, or a switch in Settings, runs every later tool call without asking. |
 | [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP tool calling.** Connect local or remote MCP servers; models call their tools with per-call approval, and routing prefers models that support function calling. |
 | [1.0.2](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.2) | 2026-12-17 | **In-app updates**, and a clear error when TypeSafe Jev is added as a pool model (it routes, it doesn't write replies). |
@@ -75,6 +77,8 @@ For **TypeSafe** or **Local**, add your models in **Settings → Model pool**: a
 All calls use public APIs only: Chat Completions (streaming over SSE) and System One.
 
 ## Tools (MCP)
+
+Web search (`web_search`) and page reading (`fetch_page`) are built in and on by default. Choose the search provider under **Settings → Tools**. Page reading refuses addresses on your computer and local network.
 
 Open **Settings → Tools (MCP)** and add a server, or paste the `mcpServers` JSON that most MCP server READMEs give:
 
