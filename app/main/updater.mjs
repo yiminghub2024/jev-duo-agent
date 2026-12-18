@@ -2,6 +2,7 @@ import { app, shell } from 'electron';
 import updater from 'electron-updater';
 
 const { autoUpdater } = updater;
+const HOUR = 3600_000;
 const releasesUrl = 'https://github.com/yiminghub2024/jev-duo-agent/releases/latest';
 
 /**
@@ -14,11 +15,12 @@ const releasesUrl = 'https://github.com/yiminghub2024/jev-duo-agent/releases/lat
  * the release page instead.
  */
 export class Updater {
-  constructor(send) {
+  constructor(send, { enabled = true } = {}) {
     this.send = send;
     this.state = { status: 'idle', version: app.getVersion() };
     this.canInstall = process.platform !== 'darwin' || process.env.JEV_MAC_SIGNED === '1';
-    autoUpdater.autoDownload = this.canInstall;
+    this.enabled = enabled;
+    autoUpdater.autoDownload = this.canInstall && enabled;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.logger = process.env.JEV_UPDATE_DEBUG ? console : null;
     autoUpdater.on('checking-for-update', () => this.#set({ status: 'checking' }));
@@ -54,13 +56,30 @@ export class Updater {
 
   install() {
     if (this.state.status === 'ready') autoUpdater.quitAndInstall();
-    else shell.openExternal(releasesUrl);
+    // Automatic updates are off: download only when the user asks.
+    else if (this.state.status === 'available' && this.canInstall) {
+      this.#set({ status: 'downloading', percent: 0 });
+      autoUpdater.downloadUpdate().catch((err) => this.#set({ status: 'error', error: err?.message ?? String(err) }));
+    } else shell.openExternal(releasesUrl);
   }
 
-  /** Check shortly after launch and then every six hours. */
+  /**
+   * Turn automatic updates on or off. On: check shortly after launch and then
+   * every hour, and download new versions in the background. Off: nothing
+   * runs until the user checks in Settings > About.
+   */
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    autoUpdater.autoDownload = this.canInstall && enabled;
+    clearTimeout(this.first);
+    clearInterval(this.timer);
+    if (!enabled || !app.isPackaged) return;
+    this.first = setTimeout(() => this.check(), process.env.JEV_UPDATE_DEBUG ? 1000 : 8000);
+    this.timer = setInterval(() => this.check(), HOUR);
+    this.timer.unref?.();
+  }
+
   start() {
-    if (!app.isPackaged) return;
-    setTimeout(() => this.check(), process.env.JEV_UPDATE_DEBUG ? 1000 : 8000);
-    setInterval(() => this.check(), 6 * 3600_000).unref();
+    this.setEnabled(this.enabled);
   }
 }

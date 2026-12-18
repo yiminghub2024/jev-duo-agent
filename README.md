@@ -51,6 +51,7 @@ Unsigned builds show a warning on first launch. On macOS, right-click the app an
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **Automatic updates every hour**: new versions download in the background and a prompt restarts into them with one click. Switch it off in Settings → About. |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **Built-in web search and page reading** with no setup, and a "No tools" hint in the composer when nothing is connected. |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | **Always allow** for tool calls: one click on the approval card, or a switch in Settings, runs every later tool call without asking. |
 | [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP tool calling.** Connect local or remote MCP servers; models call their tools with per-call approval, and routing prefers models that support function calling. |

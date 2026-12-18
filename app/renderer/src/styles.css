@@ -760,3 +760,13 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--text-3); }
 .tools-pill.off { color: var(--text-3); }
 .subhead { margin: 22px 0 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .card select { width: 100%; }
+.update-toast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; align-items: center; gap: 12px;
+  max-width: 440px; padding: 12px 12px 12px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-elev); box-shadow: var(--shadow-lg); animation: toast-in 0.2s ease-out;
+}
+.update-toast-icon { flex-shrink: 0; color: var(--accent); }
+.update-toast-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.update-toast-text span { color: var(--text-3); font-size: 12.5px; }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.update-card .toggle-row { margin-top: 10px; padding-bottom: 0; border-top: 1px solid var(--border); }

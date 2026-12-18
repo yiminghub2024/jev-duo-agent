@@ -12,6 +12,7 @@ let settings: Settings = {
   stream: true,
   showRouting: true,
   sendOnEnter: true,
+  autoUpdate: true,
   providers: {
     vllm: { baseUrl: 'https://app.vllm-sr.ai/v1', apiKey: '••••••••' },
     typesafe: { baseUrl: 'https://api.typesafe.ai/v1', apiKey: '' },
@@ -140,7 +141,10 @@ export const mockBridge = {
         return ok(args[2] && args[3] ? settings : undefined);
       case 'decide:run': return ok({ q1: { type: 'choice', choice: 'returns', confidence: 0.92 } });
       case 'backend:probe': return ok({ ok: true, status: 200, ms: 182 });
-      case 'update:get': case 'update:check': return ok({ status: 'latest', version: '1.0.1', canInstall: true, supported: true });
+      case 'update:get': case 'update:check':
+        return ok(new URLSearchParams(location.search).has('update-ready')
+          ? { status: 'ready', version: '1.0.5', next: '1.0.6', canInstall: true, supported: true }
+          : { status: 'latest', version: '1.0.5', canInstall: true, supported: true });
       case 'app:info': return ok({ version: '1.0.0', platform: 'web', dataDir: '~/.jev-duo' });
       default: return ok(undefined);
     }

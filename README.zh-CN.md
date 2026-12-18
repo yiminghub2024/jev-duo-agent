@@ -39,6 +39,7 @@
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **每小时自动更新**：新版本在后台下载好后弹出提示，点一下即重启到最新版；可在“设置 > 关于”中关闭。 |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **内置联网搜索与网页读取**，无需配置；没有接入工具时输入框旁会提示“未接工具”。 |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | 工具调用支持**始终允许**：在审批卡片上点一次，或在设置里打开开关，之后的工具调用都不再询问。 |
 | [1.0.3](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.3) | 2026-12-18 | **MCP 工具调用**：接入本地或远程 MCP 服务，模型可调用其工具，每次调用可审批；路由优先选择支持 function calling 的模型。 |

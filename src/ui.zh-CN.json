@@ -305,5 +305,13 @@
   "No tools are connected, so the model cannot search or fetch live data.": "未接入任何工具，模型无法联网搜索或获取实时数据。",
   "Web search": "联网搜索",
   "Web": "联网",
-  "Built-in web search, plus Model Context Protocol (MCP) servers for files and your own services. Tools go to System Duo and to pool models marked for tool calling.": "内置联网搜索，也可接入 Model Context Protocol（MCP）服务，让模型读文件或调用你的服务。工具会提供给 System Duo，以及模型池中标记为支持工具调用的模型。"
+  "Built-in web search, plus Model Context Protocol (MCP) servers for files and your own services. Tools go to System Duo and to pool models marked for tool calling.": "内置联网搜索，也可接入 Model Context Protocol（MCP）服务，让模型读文件或调用你的服务。工具会提供给 System Duo，以及模型池中标记为支持工具调用的模型。",
+  "Version {v} has been downloaded": "新版本 {v} 已下载好",
+  "Restart to start using the latest version.": "重启即可使用最新版本。",
+  "Restart now": "立即重启",
+  "Later": "稍后",
+  "Update automatically": "自动更新",
+  "Check every hour and download new versions in the background, then ask you to restart.": "每小时检查一次，有新版本会在后台下载，下载好后提示你重启。",
+  "Click to download": "点击下载",
+  "Version {v} is available.": "新版本 {v} 可用。"
 }

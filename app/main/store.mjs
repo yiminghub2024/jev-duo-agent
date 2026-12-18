@@ -9,6 +9,8 @@ export const defaults = () => ({
   stream: true,
   showRouting: true,
   sendOnEnter: true,
+  // Check for a new release every hour and download it in the background.
+  autoUpdate: true,
   providers: {
     vllm: { baseUrl: 'https://app.vllm-sr.ai/v1', apiKey: '' },
     typesafe: { baseUrl: 'https://api.typesafe.ai/v1', apiKey: '' },

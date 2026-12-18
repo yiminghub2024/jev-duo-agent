@@ -592,6 +592,8 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                     )}
                   </div>
                   {props.update?.status === 'downloading' && <div className="meter"><span style={{ width: (props.update.percent ?? 0) + '%' }} /></div>}
+                  <Toggle label={t('Update automatically')} hint={t('Check every hour and download new versions in the background, then ask you to restart.')}
+                    checked={draft.autoUpdate !== false} onChange={(autoUpdate) => set({ autoUpdate })} />
                 </div>
                 <p className="section-intro">{t('An open-source desktop agent client for System Duo (vLLM Semantic Router), TypeSafe Jev and self-hosted model pools.')}</p>
                 <Field label={t('Conversation archive')} hint={t('Shared with the jev-duo CLI. Contains your messages and attachments.')}>
