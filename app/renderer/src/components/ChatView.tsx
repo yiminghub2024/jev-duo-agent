@@ -50,9 +50,10 @@ interface Props {
   settings: Settings;
   onChanged(): void;
   onOpenSettings(tab?: string): void;
+  onSettings?(settings: Settings): void;
 }
 
-export function ChatView({ session, conversation, settings, onChanged, onOpenSettings }: Props) {
+export function ChatView({ session, conversation, settings, onChanged, onOpenSettings, onSettings }: Props) {
   const t = useT();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
@@ -265,9 +266,10 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
                   error={pending.error}
                   tools={pending.tools}
                   notices={pending.notices}
-                  onApprove={(callId, allow) => {
+                  onApprove={async (callId, allow, always) => {
                     setPending((p) => p && { ...p, tools: p.tools.map((c) => (c.id === callId ? { ...c, status: allow ? 'running' : 'denied' } : c)) });
-                    api.approve(pending.requestId, callId, allow);
+                    const saved = await api.approve(pending.requestId, callId, allow, always);
+                    if (saved) onSettings?.(saved);
                   }}
                   onRetry={() => run(pending.prompt, pending.files, pending.replaceLast)}
                 />
@@ -298,6 +300,7 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
               >
                 <Wrench size={14} />
                 <span>{t('{n} MCP', { n: settings.mcpServers.filter((s) => s.enabled !== false).length })}</span>
+                {settings.autoApproveTools && <span className="tools-auto">{t('Auto-approve')}</span>}
               </button>
             )}
             {settings.assistants.length > 1 && (

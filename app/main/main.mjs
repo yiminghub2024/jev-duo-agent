@@ -108,7 +108,7 @@ app.whenReady().then(() => {
     }),
   );
   handle('chat:abort', (_e, requestId) => service.abort(requestId));
-  handle('chat:approve', (_e, requestId, callId, allow) => service.approve(requestId, callId, allow));
+  handle('chat:approve', (_e, requestId, callId, allow, always) => service.approve(requestId, callId, allow, always));
   handle('mcp:test', (_e, id) => service.testServer(id));
   handle('decide:run', (_e, request) => service.decide(request));
   handle('backend:probe', (_e, backend) => service.probe(backend));

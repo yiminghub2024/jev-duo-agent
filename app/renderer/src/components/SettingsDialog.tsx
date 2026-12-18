@@ -457,6 +457,8 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                 <h3>{t('Tools (MCP)')}</h3>
                 <p className="section-intro">{t('Connect Model Context Protocol servers so models can search, read files or call your services. Tools go to System Duo and to pool models marked for tool calling.')}</p>
                 <Toggle label={t('Let models use tools')} hint={t('Turn off to chat without any tools.')} checked={draft.toolsEnabled} onChange={(toolsEnabled) => set({ toolsEnabled })} />
+                <Toggle label={t('Run tools without asking')} hint={t('Every tool call runs right away, on all servers. Only turn this on if you trust the servers you added.')}
+                  checked={draft.autoApproveTools} onChange={(autoApproveTools) => set({ autoApproveTools })} />
                 <div className="divider" />
                 {draft.mcpServers.map((s, i) => (
                   <ServerEditor

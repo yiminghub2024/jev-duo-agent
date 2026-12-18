@@ -284,5 +284,10 @@
   "Import JSON": "导入 JSON",
   "Tools from: {names}": "工具来源：{names}",
   "{n} MCP": "{n} 个 MCP",
-  "The user declined this tool call.": "用户拒绝了这次工具调用。"
+  "The user declined this tool call.": "用户拒绝了这次工具调用。",
+  "Always allow": "始终允许",
+  "Run all tool calls without asking. You can turn this off in Settings > Tools (MCP).": "之后所有工具调用都不再询问，可在“设置 > 工具（MCP）”中关闭。",
+  "Run tools without asking": "工具调用无需确认",
+  "Every tool call runs right away, on all servers. Only turn this on if you trust the servers you added.": "所有服务的工具调用都会直接执行。只在信任已添加的服务时打开。",
+  "Auto-approve": "自动执行"
 }

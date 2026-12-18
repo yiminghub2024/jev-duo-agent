@@ -102,6 +102,7 @@ export function App() {
             settings={settings}
             onChanged={refresh}
             onOpenSettings={(tab) => setSettingsTab(tab ?? 'general')}
+            onSettings={setSettings}
           />
         ) : (
           <DecisionView settings={settings} />
