@@ -40,6 +40,7 @@
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [1.0.8](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.8) | 2026-12-19 | 补发 1.0.7 文件工具的 Windows 版（路径统一用正斜杠显示）。 |
 | [1.0.7](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.7) | 2026-12-19 | **内置文件与命令工具**：在你选定的工作目录里读、写、改、列出、查找和搜索文件，并可执行命令。 |
 | [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **每小时自动更新**：新版本在后台下载好后弹出提示，点一下即重启到最新版；可在“设置 > 关于”中关闭。 |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **内置联网搜索与网页读取**，无需配置；没有接入工具时输入框旁会提示“未接工具”。 |
