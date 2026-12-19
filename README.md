@@ -23,6 +23,7 @@ English · [简体中文](README.zh-CN.md)
 - **Multimodal history that stays light.** Earlier images and videos are replaced by a short note in later requests, so a text model can answer a follow-up about a chart.
 - **Everything you expect from a chat client.** Streaming with stop, regenerate, edit-and-resend, Markdown with tables and highlighted code, drag-and-drop or paste attachments, chat search, pin, rename, export to Markdown, and keyboard shortcuts.
 - **Web search built in.** Models can search the web and read pages out of the box (Bing or DuckDuckGo with no key, or Tavily, Brave and SearXNG), so "what's the weather in Beijing" just works.
+- **Files and commands built in.** `read_file`, `write_file`, `edit_file`, `list_directory`, `find_files`, `search_files` and `run_command`, the toolset most open-source agents ship. They only reach the working folder you pick; reading runs freely, writing and commands ask first.
 - **Tools over MCP.** Connect any [Model Context Protocol](https://modelcontextprotocol.io) server, local (stdio) or remote (Streamable HTTP), and models can call its tools: search, files, databases, your own APIs. Each call shows its arguments and result, and asks for your approval first unless you trust the server.
 - **Assistants.** Named system prompts you pick per chat.
 - **Typed decisions.** Ask System One a choice or yes/no question and get a structured answer.
@@ -51,6 +52,7 @@ Unsigned builds show a warning on first launch. On macOS, right-click the app an
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| [1.0.7](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.7) | 2026-12-19 | **Built-in file and command tools**: read, write, edit, list, find and search files, and run shell commands, inside a working folder you choose. |
 | [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **Automatic updates every hour**: new versions download in the background and a prompt restarts into them with one click. Switch it off in Settings → About. |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **Built-in web search and page reading** with no setup, and a "No tools" hint in the composer when nothing is connected. |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | **Always allow** for tool calls: one click on the approval card, or a switch in Settings, runs every later tool call without asking. |

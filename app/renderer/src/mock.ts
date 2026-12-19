@@ -33,6 +33,7 @@ let settings: Settings = {
   toolsEnabled: true,
   autoApproveTools: false,
   webTools: { enabled: true, provider: 'auto', apiKey: '', baseUrl: '', confirm: false },
+  localTools: { enabled: true, folder: '', commands: true, confirmWrites: true },
   mcpServers: [
     { id: 'filesystem', name: 'Filesystem', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '~/Documents'], env: {}, enabled: true, confirm: true },
     { id: 'docs', name: 'Docs search', transport: 'http', url: 'https://mcp.example.com/mcp', headers: { Authorization: '••••••••' }, enabled: true, confirm: false },

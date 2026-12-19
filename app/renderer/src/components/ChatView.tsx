@@ -295,7 +295,8 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
             {(() => {
               const servers = settings.toolsEnabled ? settings.mcpServers.filter((s) => s.enabled !== false) : [];
               const web = settings.toolsEnabled && settings.webTools.enabled;
-              if (!web && !servers.length)
+              const files = settings.toolsEnabled && settings.localTools.enabled;
+              if (!web && !files && !servers.length)
                 // Without this, models asked for live data tend to fake a tool call in plain text.
                 return (
                   <button className="tools-pill off" title={t('No tools are connected, so the model cannot search or fetch live data.')} onClick={() => onOpenSettings('tools')}>
@@ -306,11 +307,11 @@ export function ChatView({ session, conversation, settings, onChanged, onOpenSet
               return (
                 <button
                   className="tools-pill"
-                  title={[web ? t('Web search') : '', ...servers.map((s) => s.name)].filter(Boolean).join(', ')}
+                  title={[web ? t('Web search') : '', files ? t('Files in {folder}', { folder: settings.localTools.folder || '~' }) : '', ...servers.map((s) => s.name)].filter(Boolean).join(', ')}
                   onClick={() => onOpenSettings('tools')}
                 >
                   {web ? <Globe size={14} /> : <Wrench size={14} />}
-                  <span>{[web ? t('Web') : '', servers.length ? t('{n} MCP', { n: servers.length }) : ''].filter(Boolean).join(' · ')}</span>
+                  <span>{[web ? t('Web') : '', files ? t('Files') : '', servers.length ? t('{n} MCP', { n: servers.length }) : ''].filter(Boolean).join(' · ')}</span>
                   {settings.autoApproveTools && <span className="tools-auto">{t('Auto-approve')}</span>}
                 </button>
               );

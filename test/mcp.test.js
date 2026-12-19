@@ -41,6 +41,7 @@ async function setup(t, { servers = [mathServer()], models, fixtureOptions } = {
     mcpServers: servers,
 
     webTools: { enabled: false },
+    localTools: { enabled: false },
   });
   const mcp = new McpManager({ connectTimeout: 10000 });
   const service = new AgentService({ archive, store, mcp });

@@ -35,6 +35,7 @@ async function setup(t, options) {
     assistants: [{ id: 'tr', name: 'Translator', icon: '文', prompt: 'Translate to English.' }],
 
     webTools: { enabled: false },
+    localTools: { enabled: false },
   });
   const service = new AgentService({ archive, store });
   t.after(async () => {

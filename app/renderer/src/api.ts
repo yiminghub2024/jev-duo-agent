@@ -26,6 +26,15 @@ export interface WebToolSettings {
   confirm: boolean;
 }
 
+/** Built-in file tools and run_command, limited to one working folder. */
+export interface LocalToolSettings {
+  enabled: boolean;
+  /** Empty: the home folder. */
+  folder: string;
+  commands: boolean;
+  confirmWrites: boolean;
+}
+
 /** An MCP server whose tools the model may call. Env and header values are secrets. */
 export interface McpServer {
   id: string;
@@ -76,6 +85,7 @@ export interface Settings {
   toolsEnabled: boolean;
   autoApproveTools: boolean;
   webTools: WebToolSettings;
+  localTools: LocalToolSettings;
   mcpServers: McpServer[];
   assistants: Assistant[];
 }
@@ -202,6 +212,7 @@ export const api = {
   abort: (requestId: string) => call<void>('chat:abort', requestId),
   approve: (requestId: string, callId: string, allow: boolean, always = false) =>
     call<Settings | undefined>('chat:approve', requestId, callId, allow, always),
+  pickFolder: (current?: string) => call<string | undefined>('dialog:folder', current),
   testMcp: (id: string) => call<{ name: string; description: string }[]>('mcp:test', id),
   decide: (request: {
     backend: Backend;
@@ -210,7 +221,7 @@ export const api = {
     attachments: Partial<PendingFile>[];
   }) => call<Record<string, Record<string, unknown>>>('decide:run', request),
   probe: (backend: Backend) => call<{ ok: boolean; status: number; ms: number }>('backend:probe', backend),
-  info: () => call<{ version: string; platform: string; dataDir: string }>('app:info'),
+  info: () => call<{ version: string; platform: string; dataDir: string; home?: string }>('app:info'),
   open: (url: string) => call<void>('app:open', url),
   update: () => call<UpdateState>('update:get'),
   checkUpdate: () => call<UpdateState>('update:check'),

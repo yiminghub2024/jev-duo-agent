@@ -770,3 +770,6 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--text-3); }
 .update-toast-text span { color: var(--text-3); font-size: 12.5px; }
 @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .update-card .toggle-row { margin-top: 10px; padding-bottom: 0; border-top: 1px solid var(--border); }
+.folder-row { display: flex; gap: 8px; }
+.folder-row input { flex: 1; }
+.folder-row .button { flex-shrink: 0; }

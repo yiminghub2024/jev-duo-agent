@@ -115,12 +115,20 @@ app.whenReady().then(() => {
   handle('chat:abort', (_e, requestId) => service.abort(requestId));
   handle('chat:approve', (_e, requestId, callId, allow, always) => service.approve(requestId, callId, allow, always));
   handle('mcp:test', (_e, id) => service.testServer(id));
+  handle('dialog:folder', async (_e, current) => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      defaultPath: current || homedir(),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return canceled ? undefined : filePaths[0];
+  });
   handle('decide:run', (_e, request) => service.decide(request));
   handle('backend:probe', (_e, backend) => service.probe(backend));
   handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
     dataDir: process.env.JEV_DATA_DIR || join(homedir(), '.jev-duo'),
+    home: homedir(),
   }));
   handle('update:get', () => updater.get());
   handle('update:check', () => updater.check());

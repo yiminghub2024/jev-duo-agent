@@ -313,5 +313,17 @@
   "Update automatically": "自动更新",
   "Check every hour and download new versions in the background, then ask you to restart.": "每小时检查一次，有新版本会在后台下载，下载好后提示你重启。",
   "Click to download": "点击下载",
-  "Version {v} is available.": "新版本 {v} 可用。"
+  "Version {v} is available.": "新版本 {v} 可用。",
+  "Files and commands": "文件与命令",
+  "read_file, write_file, edit_file, list_directory, find_files, search_files and run_command. They only reach the working folder below.": "提供 read_file、write_file、edit_file、list_directory、find_files、search_files 和 run_command，只能访问下面的工作目录。",
+  "Working folder": "工作目录",
+  "Leave empty to use your home folder.": "留空则使用你的用户主目录。",
+  "Choose…": "选择…",
+  "Allow shell commands": "允许执行命令",
+  "Lets the model run scripts, builds and command-line tools in the working folder.": "允许模型在工作目录里运行脚本、构建和命令行工具。",
+  "Ask before writing files or running commands": "写文件或执行命令前询问",
+  "Reading and searching never ask. Always allow above overrides this.": "读取和搜索不会询问。上方的“工具调用无需确认”会覆盖此项。",
+  "Files in {folder}": "文件：{folder}",
+  "Files": "文件",
+  "Tools": "工具"
 }
