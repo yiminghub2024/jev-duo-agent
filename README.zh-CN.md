@@ -23,6 +23,7 @@
 - **轻量的多模态历史。** 之后的请求里，之前的图片和视频只保留一句说明，纯文本模型也能回答关于图表的追问。
 - **常用的对话功能都有。** 流式输出与停止、重新生成、编辑后重发、表格与代码高亮的 Markdown、拖放或粘贴附件、会话搜索、置顶、重命名、导出 Markdown、快捷键。
 - **内置联网搜索。** 无需配置即可搜索网页、读取网页正文（默认用必应或 DuckDuckGo，无需 Key；也支持 Tavily、Brave、SearXNG），问“北京天气”直接就能查。
+- **内置文件与命令工具。** 提供主流开源 Agent 通用的 `read_file`、`write_file`、`edit_file`、`list_directory`、`find_files`、`search_files` 和 `run_command`，只能访问你指定的工作目录；读取直接执行，写文件和执行命令先征得同意。
 - **MCP 工具调用。** 接入任意 [Model Context Protocol](https://modelcontextprotocol.io) 服务（本地 stdio 或远程 Streamable HTTP），模型就能调用它的工具：搜索、读写文件、数据库、你自己的 API。每次调用都会显示参数和结果，默认先征得你同意再执行。在“设置 > 工具（MCP）”里添加，或直接粘贴 README 里常见的 `mcpServers` JSON。
 - **助手。** 为会话选择带系统提示词的助手。
 - **类型化决策。** 向 System One 提出单选或是非问题，获得结构化答案。
@@ -39,6 +40,7 @@
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [1.0.7](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.7) | 2026-12-19 | **内置文件与命令工具**：在你选定的工作目录里读、写、改、列出、查找和搜索文件，并可执行命令。 |
 | [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **每小时自动更新**：新版本在后台下载好后弹出提示，点一下即重启到最新版；可在“设置 > 关于”中关闭。 |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **内置联网搜索与网页读取**，无需配置；没有接入工具时输入框旁会提示“未接工具”。 |
 | [1.0.4](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.4) | 2026-12-18 | 工具调用支持**始终允许**：在审批卡片上点一次，或在设置里打开开关，之后的工具调用都不再询问。 |

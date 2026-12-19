@@ -24,6 +24,9 @@ export const defaults = () => ({
   autoApproveTools: false,
   // Built-in web_search and fetch_page. `auto` search needs no key.
   webTools: { enabled: true, provider: 'auto', apiKey: '', baseUrl: '', confirm: false },
+  // Built-in file tools and run_command, limited to one working folder
+  // (empty: the home folder). Writing and commands ask first.
+  localTools: { enabled: true, folder: '', commands: true, confirmWrites: true },
   mcpServers: [],
   assistants: [
     {
@@ -47,6 +50,7 @@ const merge = (base, saved) => ({
   models: Array.isArray(saved?.models) ? saved.models : base.models,
   mcpServers: Array.isArray(saved?.mcpServers) ? saved.mcpServers : base.mcpServers,
   webTools: { ...base.webTools, ...saved?.webTools },
+  localTools: { ...base.localTools, ...saved?.localTools },
   assistants: Array.isArray(saved?.assistants) && saved.assistants.length
     ? saved.assistants
     : base.assistants,

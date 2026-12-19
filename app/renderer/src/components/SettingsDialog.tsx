@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Bot, CheckCircle2, ClipboardPaste, Globe, Cloud, Cpu, ExternalLink, Info, Loader2, Plug, Plus, Server, SlidersHorizontal, Sparkles, Trash2, Wrench, X, XCircle,
+  Bot, CheckCircle2, ClipboardPaste, FolderOpen, Globe, Cloud, Cpu, ExternalLink, Info, Loader2, Plug, Plus, Server, SlidersHorizontal, Sparkles, Trash2, Wrench, X, XCircle,
 } from 'lucide-react';
 import { api, newId, type Assistant, type Backend, type Kind, type McpServer, type ModelEntry, type SearchProvider, type Settings, type UpdateState } from '../api';
 import { updateText } from './UpdateNotice';
@@ -303,7 +303,7 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
   const [importText, setImportText] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [info, setInfo] = useState<{ version: string; dataDir: string }>();
+  const [info, setInfo] = useState<{ version: string; dataDir: string; home?: string }>();
   const strip = (s: Settings) => JSON.stringify({
     ...s,
     models: s.models.map(({ previousId, ...m }) => m),
@@ -345,7 +345,7 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
     { id: 'general', label: t('General'), icon: <SlidersHorizontal size={16} /> },
     { id: 'backends', label: t('Backends'), icon: <Cloud size={16} /> },
     { id: 'models', label: t('Model pool'), icon: <Cpu size={16} /> },
-    { id: 'tools', label: t('Tools (MCP)'), icon: <Wrench size={16} /> },
+    { id: 'tools', label: t('Tools'), icon: <Wrench size={16} /> },
     { id: 'assistants', label: t('Assistants'), icon: <Bot size={16} /> },
     { id: 'about', label: t('About'), icon: <Info size={16} /> },
   ];
@@ -454,7 +454,7 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
 
             {tab === 'tools' && (
               <>
-                <h3>{t('Tools (MCP)')}</h3>
+                <h3>{t('Tools')}</h3>
                 <p className="section-intro">{t('Built-in web search, plus Model Context Protocol (MCP) servers for files and your own services. Tools go to System Duo and to pool models marked for tool calling.')}</p>
                 <Toggle label={t('Let models use tools')} hint={t('Turn off to chat without any tools.')} checked={draft.toolsEnabled} onChange={(toolsEnabled) => set({ toolsEnabled })} />
                 <Toggle label={t('Run tools without asking')} hint={t('Every tool call runs right away, on all servers. Only turn this on if you trust the servers you added.')}
@@ -491,6 +491,29 @@ export function SettingsDialog(props: { settings: Settings; initialTab?: string;
                   </div>
                   <Toggle label={t('Ask before web requests')} hint={t('Off by default: searching and reading public pages does not change anything.')}
                     checked={draft.webTools.confirm} onChange={(confirm) => set({ webTools: { ...draft.webTools, confirm } })} />
+                </div>
+                <div className="card">
+                  <div className="card-head"><FolderOpen size={16} /><strong>{t('Files and commands')}</strong><span className="tag">{t('built in')}</span>
+                    <label className="mini-toggle">
+                      <input type="checkbox" checked={draft.localTools.enabled} onChange={(e) => set({ localTools: { ...draft.localTools, enabled: e.target.checked } })} />
+                      {t('Enabled')}
+                    </label>
+                  </div>
+                  <p className="card-text">{t('read_file, write_file, edit_file, list_directory, find_files, search_files and run_command. They only reach the working folder below.')}</p>
+                  <Field label={t('Working folder')} hint={t('Leave empty to use your home folder.')}>
+                    <div className="folder-row">
+                      <input value={draft.localTools.folder} placeholder={info?.home ?? '~'} spellCheck={false}
+                        onChange={(e) => set({ localTools: { ...draft.localTools, folder: e.target.value } })} />
+                      <button className="button ghost small" onClick={async () => {
+                        const folder = await api.pickFolder(draft.localTools.folder || undefined);
+                        if (folder) set({ localTools: { ...draft.localTools, folder } });
+                      }}>{t('Choose…')}</button>
+                    </div>
+                  </Field>
+                  <Toggle label={t('Allow shell commands')} hint={t('Lets the model run scripts, builds and command-line tools in the working folder.')}
+                    checked={draft.localTools.commands} onChange={(commands) => set({ localTools: { ...draft.localTools, commands } })} />
+                  <Toggle label={t('Ask before writing files or running commands')} hint={t('Reading and searching never ask. Always allow above overrides this.')}
+                    checked={draft.localTools.confirmWrites} onChange={(confirmWrites) => set({ localTools: { ...draft.localTools, confirmWrites } })} />
                 </div>
                 <h4 className="subhead">{t('MCP servers')}</h4>
                 {draft.mcpServers.map((s, i) => (

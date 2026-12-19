@@ -101,7 +101,7 @@ test('chat turns get web tools by default and the search result reaches the mode
   const dir = mkdtempSync(join(tmpdir(), 'jev-web-'));
   const archive = new Archive(join(dir, 'data'));
   const store = new SettingsStore(join(dir, 'settings.json'));
-  store.update({ ...defaults(), providers: { ...defaults().providers, vllm: { baseUrl: fixture.baseUrl, apiKey: 'k' } } });
+  store.update({ ...defaults(), localTools: { enabled: false }, providers: { ...defaults().providers, vllm: { baseUrl: fixture.baseUrl, apiKey: 'k' } } });
   const web = new WebTools({ fetch: async () => new Response(ddgHtml, { headers: { 'content-type': 'text/html' } }) });
   const service = new AgentService({ archive, store, web });
   t.after(async () => { await service.close(); archive.close(); await fixture.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -119,7 +119,7 @@ test('web tools can be turned off', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'jev-web-'));
   const archive = new Archive(join(dir, 'data'));
   const store = new SettingsStore(join(dir, 'settings.json'));
-  store.update({ ...defaults(), webTools: { ...defaults().webTools, enabled: false }, providers: { ...defaults().providers, vllm: { baseUrl: fixture.baseUrl, apiKey: 'k' } } });
+  store.update({ ...defaults(), webTools: { ...defaults().webTools, enabled: false }, localTools: { enabled: false }, providers: { ...defaults().providers, vllm: { baseUrl: fixture.baseUrl, apiKey: 'k' } } });
   const service = new AgentService({ archive, store });
   t.after(async () => { await service.close(); archive.close(); await fixture.close(); rmSync(dir, { recursive: true, force: true }); });
   await service.send({ requestId: 'r', session: 's', prompt: 'hi', backend: 'vllm' });

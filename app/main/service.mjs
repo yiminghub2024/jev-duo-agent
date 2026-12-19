@@ -4,17 +4,19 @@ import { ask, decide, mediaFromBytes, mimeFor, MEDIA_LIMIT } from '../../src/age
 import { fromProfile } from '../../src/config.js';
 import { McpManager } from '../../src/mcp.js';
 import { WebTools } from '../../src/web.js';
+import { LocalTools } from '../../src/local.js';
 
 /**
  * Everything the desktop window can ask for. Kept free of Electron imports so
  * it can be tested in plain Node against a local HTTP fixture.
  */
 export class AgentService {
-  constructor({ archive, store, mcp = new McpManager({ name: 'jev-duo' }), web = new WebTools() }) {
+  constructor({ archive, store, mcp = new McpManager({ name: 'jev-duo' }), web = new WebTools(), local = new LocalTools() }) {
     this.archive = archive;
     this.store = store;
     this.mcp = mcp;
     this.web = web;
+    this.local = local;
     this.running = new Map();
     // requestId:callId → resolve(allow) for tool calls waiting on the user.
     this.approvals = new Map();
@@ -99,10 +101,11 @@ export class AgentService {
       const servers = settings.toolsEnabled !== false && request.tools !== false
         ? (settings.mcpServers ?? []).filter((s) => s.enabled !== false)
         : [];
-      const webSettings = settings.webTools ?? {};
-      let tools = settings.toolsEnabled !== false && request.tools !== false && webSettings.enabled !== false
-        ? this.web.definitions(webSettings)
-        : [];
+      const toolsOn = settings.toolsEnabled !== false && request.tools !== false;
+      let tools = [
+        ...(toolsOn && settings.webTools?.enabled !== false ? this.web.definitions(settings.webTools ?? {}) : []),
+        ...(toolsOn && settings.localTools?.enabled !== false ? this.local.definitions(settings.localTools ?? {}) : []),
+      ];
       if (servers.length) {
         const found = await this.mcp.tools(servers);
         tools = [...tools, ...found.tools];
@@ -133,6 +136,7 @@ export class AgentService {
               if (!allowed) return { text: 'The user declined this tool call.', status: 'denied' };
               emit({ type: 'tool', call: { ...call, status: 'running' } });
             }
+            if (tool.serverId === 'local') return this.local.call(tool.tool, args, this.store.get().localTools, controller.signal);
             if (tool.builtin) return this.web.call(tool.tool, args, this.store.get().webTools, controller.signal);
             return this.mcp.call(tool, args, controller.signal);
           },
