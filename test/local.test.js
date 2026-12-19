@@ -44,9 +44,13 @@ test('read, list, find and search stay in the working folder and skip noise', as
   assert.equal((await local.call('search_files', { query: 'todo', ignore_case: true }, settings)).text, 'notes.md:3: TODO: ship it\nsrc/app.ts:2: // TODO refactor');
   await assert.rejects(local.call('read_file', { path: '../secret.txt' }, settings), /outside the working folder/);
   await assert.rejects(local.call('read_file', { path: join(dir, 'secret.txt') }, settings), /outside the working folder/);
-  symlinkSync(join(dir, 'secret.txt'), join(root, 'link.txt'));
-  await assert.rejects(local.call('read_file', { path: 'link.txt' }, settings), /outside the working folder/);
-  await assert.rejects(local.call('write_file', { path: 'link.txt', content: 'x' }, settings), /outside the working folder/);
+  // Windows only allows symlinks with Developer Mode or admin rights.
+  let linked = true;
+  try { symlinkSync(join(dir, 'secret.txt'), join(root, 'link.txt')); } catch { linked = false; }
+  if (linked) {
+    await assert.rejects(local.call('read_file', { path: 'link.txt' }, settings), /outside the working folder/);
+    await assert.rejects(local.call('write_file', { path: 'link.txt', content: 'x' }, settings), /outside the working folder/);
+  }
 });
 
 test('write and edit files', async (t) => {
