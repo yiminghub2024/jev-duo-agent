@@ -52,6 +52,7 @@ Unsigned builds show a warning on first launch. On macOS, right-click the app an
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| [1.0.8](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.8) | 2026-12-19 | Windows build of 1.0.7's file tools (file paths shown with forward slashes). |
 | [1.0.7](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.7) | 2026-12-19 | **Built-in file and command tools**: read, write, edit, list, find and search files, and run shell commands, inside a working folder you choose. |
 | [1.0.6](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.6) | 2026-12-18 | **Automatic updates every hour**: new versions download in the background and a prompt restarts into them with one click. Switch it off in Settings → About. |
 | [1.0.5](https://github.com/yiminghub2024/jev-duo-agent/releases/tag/v1.0.5) | 2026-12-18 | **Built-in web search and page reading** with no setup, and a "No tools" hint in the composer when nothing is connected. |

@@ -1,6 +1,6 @@
 {
   "name": "jev-duo-agent",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Open-source desktop agent client and CLI for System Duo (vLLM Semantic Router), TypeSafe Jev and self-hosted model pools",
   "type": "module",
   "license": "MIT",

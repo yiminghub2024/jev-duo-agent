@@ -131,7 +131,8 @@ export class LocalTools {
     if (rel.startsWith('..') || isAbsolute(rel))
       throw new Error(path + ' is outside the working folder ' + root);
     if (mustExist && !existsSync(real)) throw new Error('Not found: ' + path);
-    return { abs: real, rel: rel || '.', root };
+    // Forward slashes in everything the model sees, on Windows too.
+    return { abs: real, rel: rel ? rel.split(sep).join('/') : '.', root };
   }
 
   async call(name, args, settings = {}, signal) {
